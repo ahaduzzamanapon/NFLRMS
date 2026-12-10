@@ -484,9 +484,42 @@ class WorkflowService
     }
 
     /**
+     * Resolve the next active workflow step immediately following the final vetting agency step.
+     */
+    public function resolveNextStepAfterVetting(Application $application): ?WorkflowStep
+    {
+        $workflow = $this->resolveWorkflowType($application);
+        if (! $workflow) {
+            return null;
+        }
+
+        $vettingRoles = [
+            Role::PoliceOfficer->value,
+            Role::SpecialBranch->value,
+            Role::NsiOfficer->value,
+            Role::DgfiOfficer->value,
+        ];
+
+        $steps = $workflow->activeSteps()->orderBy('step_order')->get();
+        $lastVettingStep = null;
+
+        foreach ($steps as $step) {
+            if (count(array_intersect($vettingRoles, $step->getAllRoleKeys())) > 0) {
+                $lastVettingStep = $step;
+            }
+        }
+
+        if (! $lastVettingStep) {
+            return null;
+        }
+
+        return $steps->first(fn (WorkflowStep $step): bool => $step->step_order > $lastVettingStep->step_order);
+    }
+
+    /**
      * Resolve default status string for a step.
      */
-    protected function resolveStatusForStep(WorkflowStep $step): string
+    public function resolveStatusForStep(WorkflowStep $step): string
     {
         $role = $step->primaryRoleKey();
 

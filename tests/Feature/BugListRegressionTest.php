@@ -8,6 +8,9 @@ use App\Models\District;
 use App\Models\Setting;
 use App\Models\Upazila;
 use App\Models\User;
+use App\Models\Vetting;
+use App\Models\WorkflowType;
+use App\Services\WorkflowService;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Session\TokenMismatchException;
@@ -316,4 +319,187 @@ test('application tracking accurately reflects payment_pending and active workfl
         ->get(route('citizen.show', Crypt::encryptString($pendingApp->id)))
         ->assertSuccessful()
         ->assertSee('FL-TRACK-TEST-2026');
+});
+
+test('workflow-driven application transfers from DGFI to MoHA Desk when all vetting agencies clear', function () {
+    $citizen = User::where('role', Role::CitizenApplicant)->first();
+    $police = User::where('role', Role::PoliceOfficer)->first();
+    $sb = User::where('role', Role::SpecialBranch)->first();
+    $nsi = User::where('role', Role::NsiOfficer)->first();
+    $dgfi = User::where('role', Role::DgfiOfficer)->first();
+    $mohaDesk = User::where('role', Role::MohaDesk)->first();
+    $district = District::where('name', 'Dhaka')->first();
+    $upazila = Upazila::where('district_id', $district->id)->first();
+    $workflow = WorkflowType::where('key', 'citizen_new')->firstOrFail();
+
+    $app = Application::create([
+        'application_number' => 'FL-DGFI-MOHA-2026',
+        'user_id' => $citizen->id,
+        'type' => 'new',
+        'applicant_type' => 'citizen',
+        'status' => 'pending_vetting',
+        'district_id' => $district->id,
+        'upazila_id' => $upazila->id,
+        'workflow_type_id' => $workflow->id,
+        'current_actor_role' => Role::DcJmBranch->value,
+        'firearm_details' => ['weapon_type' => 'Rifle', 'bore' => '.22 Bore', 'purpose' => 'Self-defense'],
+    ]);
+
+    $agencies = [
+        'police' => $police,
+        'sb' => $sb,
+        'nsi' => $nsi,
+        'dgfi' => $dgfi,
+    ];
+
+    foreach ($agencies as $agency => $officer) {
+        Vetting::create([
+            'application_id' => $app->id,
+            'agency' => $agency,
+            'status' => 'pending',
+        ]);
+    }
+
+    foreach ($agencies as $agency => $officer) {
+        $vetting = Vetting::where('application_id', $app->id)->where('agency', $agency)->firstOrFail();
+
+        $this->actingAs($officer)
+            ->post(route('vetting.submit', Crypt::encryptString($vetting->id)), [
+                'status' => 'cleared',
+                'remarks' => strtoupper($agency).' security clearance approved.',
+            ])
+            ->assertRedirect(route('vetting.dashboard'));
+    }
+
+    $mohaStep = $workflow->activeSteps()->where('role_key', Role::MohaDesk->value)->firstOrFail();
+
+    $app->refresh();
+    expect($app->status)->toBe('referred_moha');
+    expect($app->current_actor_role)->toBe(Role::MohaDesk->value);
+    expect($app->current_step_id)->toBe($mohaStep->id);
+
+    $this->actingAs($mohaDesk)
+        ->get(route('moha.dashboard'))
+        ->assertSuccessful()
+        ->assertSee('FL-DGFI-MOHA-2026');
+});
+
+test('dynamic workflow application assigned to DGFI step transfers directly to MoHA Desk upon clearance', function () {
+    $citizen = User::where('role', Role::CitizenApplicant)->first();
+    $dgfi = User::where('role', Role::DgfiOfficer)->first();
+    $mohaDesk = User::where('role', Role::MohaDesk)->first();
+    $district = District::where('name', 'Dhaka')->first();
+    $upazila = Upazila::where('district_id', $district->id)->first();
+    $workflow = WorkflowType::where('key', 'citizen_new')->firstOrFail();
+    $dgfiStep = $workflow->activeSteps()->where('role_key', Role::DgfiOfficer->value)->firstOrFail();
+    $mohaStep = $workflow->activeSteps()->where('role_key', Role::MohaDesk->value)->firstOrFail();
+
+    $app = Application::create([
+        'application_number' => 'FL-DGFI-STEP-2026',
+        'user_id' => $citizen->id,
+        'type' => 'new',
+        'applicant_type' => 'citizen',
+        'status' => 'pending_vetting',
+        'district_id' => $district->id,
+        'upazila_id' => $upazila->id,
+        'workflow_type_id' => $workflow->id,
+        'current_step_id' => $dgfiStep->id,
+        'current_actor_role' => Role::DgfiOfficer->value,
+        'firearm_details' => ['weapon_type' => 'Pistol', 'bore' => '9mm', 'purpose' => 'Self-defense'],
+    ]);
+
+    // Opening DGFI dashboard should automatically sync the pending DGFI vetting task
+    $this->actingAs($dgfi)
+        ->get(route('vetting.dashboard'))
+        ->assertSuccessful()
+        ->assertSee('FL-DGFI-STEP-2026');
+
+    $dgfiVetting = Vetting::where('application_id', $app->id)->where('agency', 'dgfi')->firstOrFail();
+
+    $this->actingAs($dgfi)
+        ->post(route('vetting.submit', Crypt::encryptString($dgfiVetting->id)), [
+            'status' => 'cleared',
+            'remarks' => 'DGFI national security screening cleared.',
+        ])
+        ->assertRedirect(route('vetting.dashboard'));
+
+    $app->refresh();
+    expect($app->status)->toBe('referred_moha');
+    expect($app->current_actor_role)->toBe(Role::MohaDesk->value);
+    expect($app->current_step_id)->toBe($mohaStep->id);
+
+    $this->actingAs($mohaDesk)
+        ->get(route('moha.dashboard'))
+        ->assertSuccessful()
+        ->assertSee('FL-DGFI-STEP-2026');
+});
+
+test('flagged DGFI vetting report routes to JM Branch and late vetting does not regress approved application', function () {
+    $citizen = User::where('role', Role::CitizenApplicant)->first();
+    $dgfi = User::where('role', Role::DgfiOfficer)->first();
+    $district = District::where('name', 'Dhaka')->first();
+    $upazila = Upazila::where('district_id', $district->id)->first();
+    $workflow = WorkflowType::where('key', 'citizen_new')->firstOrFail();
+    $dgfiStep = $workflow->activeSteps()->where('role_key', Role::DgfiOfficer->value)->firstOrFail();
+
+    $flaggedApp = Application::create([
+        'application_number' => 'FL-DGFI-FLAG-2026',
+        'user_id' => $citizen->id,
+        'type' => 'new',
+        'applicant_type' => 'citizen',
+        'status' => 'pending_vetting',
+        'district_id' => $district->id,
+        'upazila_id' => $upazila->id,
+        'workflow_type_id' => $workflow->id,
+        'current_step_id' => $dgfiStep->id,
+        'current_actor_role' => Role::DgfiOfficer->value,
+        'firearm_details' => ['weapon_type' => 'Shotgun', 'bore' => '12 Bore', 'purpose' => 'Self-defense'],
+    ]);
+
+    $flaggedVetting = Vetting::create([
+        'application_id' => $flaggedApp->id,
+        'agency' => 'dgfi',
+        'status' => 'pending',
+    ]);
+
+    $this->actingAs($dgfi)
+        ->post(route('vetting.submit', Crypt::encryptString($flaggedVetting->id)), [
+            'status' => 'flagged',
+            'remarks' => 'Adverse security observation.',
+        ])
+        ->assertRedirect(route('vetting.dashboard'));
+
+    expect($flaggedApp->fresh()->status)->toBe('vetted_flagged');
+    expect($flaggedApp->fresh()->current_actor_role)->toBe(Role::DcJmBranch->value);
+
+    // Late vetting report on already-approved app must not regress status
+    $approvedApp = Application::create([
+        'application_number' => 'FL-LATE-VET-2026',
+        'user_id' => $citizen->id,
+        'type' => 'new',
+        'applicant_type' => 'citizen',
+        'status' => 'waiting_for_license_fee',
+        'district_id' => $district->id,
+        'upazila_id' => $upazila->id,
+        'workflow_type_id' => $workflow->id,
+        'current_actor_role' => Role::CitizenApplicant->value,
+        'firearm_details' => ['weapon_type' => 'Rifle', 'bore' => '.22 Bore', 'purpose' => 'Self-defense'],
+    ]);
+
+    $lateVetting = Vetting::create([
+        'application_id' => $approvedApp->id,
+        'agency' => 'dgfi',
+        'status' => 'pending',
+    ]);
+
+    $this->actingAs($dgfi)
+        ->post(route('vetting.submit', Crypt::encryptString($lateVetting->id)), [
+            'status' => 'cleared',
+            'remarks' => 'Late clearance submitted.',
+        ])
+        ->assertRedirect(route('vetting.dashboard'));
+
+    expect($approvedApp->fresh()->status)->toBe('waiting_for_license_fee');
+    expect($approvedApp->fresh()->current_actor_role)->toBe(Role::CitizenApplicant->value);
+    expect(app(WorkflowService::class)->resolveNextStepAfterVetting($approvedApp)?->primaryRoleKey())->toBe(Role::MohaDesk->value);
 });
