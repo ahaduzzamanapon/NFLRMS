@@ -661,5 +661,7 @@
     "Highest Volume": "সর্বোচ্চ সংখ্যা",
     "Second Highest": "দ্বিতীয় সর্বোচ্চ",
     "Live Registry Data": "লাইভ রেজিস্ট্রি তথ্য",
-    "Access denied by ACL permissions.": "ACL অনুমতির মাধ্যমে প্রবেশাধিকার সীমাবদ্ধ করা হয়েছে।"
+    "Access denied by ACL permissions.": "ACL অনুমতির মাধ্যমে প্রবেশাধিকার সীমাবদ্ধ করা হয়েছে।",
+    "Admin Home Dashboard": "অ্যাডমিন হোম ড্যাশবোর্ড",
+    "System operations, user statistics & application oversight": "সিস্টেম পরিচালনা, ব্যবহারকারী পরিসংখ্যান ও আবেদন তদারকি"
 }
