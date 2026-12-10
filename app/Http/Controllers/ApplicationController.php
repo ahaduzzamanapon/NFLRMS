@@ -7,6 +7,7 @@ use App\Models\Application;
 use App\Models\ApplicationLog;
 use App\Models\District;
 use App\Models\License;
+use App\Models\Setting;
 use App\Models\Upazila;
 use App\Models\User;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -53,8 +54,9 @@ class ApplicationController extends Controller
         $user = auth()->user();
         $districts = District::orderBy('name')->get();
         $dealers = User::where('role', Role::DealerApplicant->value)->get();
+        $fees = Setting::getFees();
 
-        return view('citizen.apply', compact('user', 'districts', 'dealers'));
+        return view('citizen.apply', compact('user', 'districts', 'dealers', 'fees'));
     }
 
     public function store(Request $request)
@@ -100,6 +102,13 @@ class ApplicationController extends Controller
                 'current_actor_role' => Role::DealerApplicant->value,
             ]);
         } else {
+            $validBoresByWeapon = [
+                'Pistol' => ['.32 Caliber', '.22 Caliber', '9mm'],
+                'Revolver' => ['.32 Caliber', '.38 Caliber'],
+                'Shotgun' => ['12 Bore', '12 Gauge'],
+                'Rifle' => ['.22 Bore', '.30-06 Bore'],
+            ];
+
             $request->validate([
                 'nid' => ['required', 'string', 'min:10', 'max:17'],
                 'dob' => ['required', 'date'],
@@ -107,15 +116,43 @@ class ApplicationController extends Controller
                 'present_address' => ['required', 'string'],
                 'permanent_address' => ['required', 'string'],
                 'annual_income' => ['required', 'numeric', 'min:0'],
-                'weapon_type' => ['required', 'string'],
-                'bore' => ['required', 'string'],
-                'purpose' => ['nullable', 'string'],
+                'weapon_type' => ['required', 'string', 'in:Pistol,Revolver,Shotgun,Rifle'],
+                'bore' => [
+                    'required',
+                    'string',
+                    function (string $attribute, mixed $value, \Closure $fail) use ($request, $validBoresByWeapon): void {
+                        $weapon = (string) $request->input('weapon_type');
+                        if (isset($validBoresByWeapon[$weapon]) && ! in_array($value, $validBoresByWeapon[$weapon], true)) {
+                            $fail(__('Selected bore/caliber is incompatible with the chosen weapon type.'));
+                        }
+                    },
+                ],
+                'purpose' => ['required', 'string', 'min:3', 'max:500'],
                 'dealer_name' => ['nullable', 'string', 'max:255'],
                 'dealer_id' => ['nullable', 'integer', 'exists:users,id'],
                 'district_id' => ['required', 'integer', 'exists:districts,id'],
                 'upazila_id' => ['required', 'integer', 'exists:upazilas,id'],
-                'nid_copy' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
-                'tin_certificate' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+                'declare_no_duty_free_import' => ['required', 'accepted'],
+                'declare_no_cancellation_history' => ['required', 'accepted'],
+                'declare_no_other_license' => ['required', 'accepted'],
+                'declare_no_criminal_history' => ['required', 'accepted'],
+                'final_declaration' => ['required', 'accepted'],
+                'nid_copy' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+                'tin_certificate' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+                'affidavit' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+                'birth_cert' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+                'edu_cert' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+                'tax_yr1' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+                'tax_yr2' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+                'tax_yr3' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+                'nationality_cert' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+                'photo' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            ], [
+                'purpose.required' => __('Please specify the purpose of your firearm license application.'),
+                'nid_copy.required' => __('National ID copy is required.'),
+                'tin_certificate.required' => __('TIN certificate is required.'),
+                'affidavit.required' => __('Notarized affidavit is required.'),
+                'final_declaration.accepted' => __('You must accept the final legal declaration before submitting.'),
             ]);
 
             $appNumber = 'FL-'.strtoupper(Str::random(8)).'-'.date('Y');

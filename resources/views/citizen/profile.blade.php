@@ -19,10 +19,16 @@
         </p>
     </div>
 
-    <!-- Common Profile Incomplete Error Banner -->
+    <!-- Common Validation Error Banner -->
     <div id="profile-incomplete-error" class="{{ $errors->any() ? '' : 'hidden' }} p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg font-normal flex items-center space-x-2">
         <span><i class="fa-solid fa-triangle-exclamation"></i></span>
-        <span id="profile-incomplete-error-text">{{ __('Complete your profile first — the highlighted field(s) above are missing.') }}</span>
+        <span id="profile-incomplete-error-text">
+            @if($errors->hasAny(['current_password', 'password', 'password_confirmation']))
+                {{ __('Please fix the highlighted password error(s) below.') }}
+            @else
+                {{ __('Please fix the highlighted field error(s) below before saving.') }}
+            @endif
+        </span>
     </div>
 
     <form action="{{ route('profile.update') }}" method="POST" id="profile-form" enctype="multipart/form-data" class="space-y-4" novalidate>
@@ -82,8 +88,7 @@
                     <div class="space-y-1 min-w-0 flex-1">
                         <label class="block text-[11px] font-semibold uppercase text-slate-900">{{ __('Upload Profile Photo (Passport Size)') }}</label>
                         <div class="flex items-center space-x-3">
-                            <input type="file" name="profile_photo" id="profile_photo" accept="image/*" class="sr-only peer"
-                                   onchange="document.getElementById('profile-photo-filename').textContent = this.files[0] ? this.files[0].name : '{{ __('No file chosen') }}';">
+                            <input type="file" name="profile_photo" id="profile_photo" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="sr-only peer">
                             <label for="profile_photo"
                                    class="py-1.5 px-3 rounded-md text-xs font-semibold bg-gov-green hover:bg-gov-light text-white cursor-pointer transition-colors shrink-0 peer-focus:ring-2 peer-focus:ring-gov-green peer-focus:ring-offset-2">
                                 {{ __('Choose Image') }}
@@ -139,6 +144,7 @@
                     <label for="dob" class="block text-[11px] font-semibold uppercase text-slate-900 mb-1.5">{{ __('Date of Birth') }}</label>
                     @php $dobFormatted = $user->dob ? \Carbon\Carbon::parse($user->dob)->format('Y-m-d') : ''; @endphp
                     <input type="date" name="dob" id="dob" value="{{ old('dob', $dobFormatted) }}"
+                           max="{{ now()->subYears(18)->format('Y-m-d') }}" min="1900-01-01"
                            class="w-full px-3.5 py-2.5 text-xs rounded-lg border {{ $errors->has('dob') ? 'border-rose-400' : 'border-slate-200' }} outline-none focus:ring-1 focus:ring-gov-green bg-white">
                     <span class="text-[11px] text-rose-500 font-semibold mt-0.5 block js-error" data-for="dob">@error('dob'){{ $message }}@enderror</span>
                 </div>
@@ -161,7 +167,7 @@
                     <span class="text-[11px] text-rose-500 font-semibold mt-0.5 block js-error" data-for="marital_status">@error('marital_status'){{ $message }}@enderror</span>
                 </div>
                 <div>
-                    <label for="spouse_name" class="block text-[11px] font-semibold uppercase text-slate-900 mb-1.5">{{ __('Spouse Name') }}</label>
+                    <label for="spouse_name" class="block text-[11px] font-semibold uppercase text-slate-900 mb-1.5">{{ __('Spouse Name') }} <span id="spouse-required-star" class="text-rose-500 {{ old('marital_status', $user->marital_status) === 'Married' ? '' : 'hidden' }}">*</span></label>
                     <input type="text" name="spouse_name" id="spouse_name" value="{{ old('spouse_name', $user->spouse_name) }}"
                            placeholder="{{ __('Spouse Name') }}"
                            class="w-full px-3.5 py-2.5 text-xs rounded-lg border {{ $errors->has('spouse_name') ? 'border-rose-400' : 'border-slate-200' }} outline-none focus:ring-1 focus:ring-gov-green bg-white">
@@ -258,15 +264,15 @@
                 </div>
                 <div>
                     <label for="annual_income" class="block text-[11px] font-semibold uppercase text-slate-900 mb-1.5">{{ __('Annual Income (BDT)') }}</label>
-                    <input type="number" name="annual_income" id="annual_income" value="{{ old('annual_income', $user->annual_income) }}"
-                           placeholder="e.g. 500000"
+                    <input type="number" name="annual_income" id="annual_income" min="0" step="1" value="{{ old('annual_income', $user->annual_income) }}"
+                           placeholder="{{ __('e.g. 500000') }}"
                            class="w-full px-3.5 py-2.5 text-xs rounded-lg border {{ $errors->has('annual_income') ? 'border-rose-400' : 'border-slate-200' }} outline-none focus:ring-1 focus:ring-gov-green bg-white">
                     <span class="text-[11px] text-rose-500 font-semibold mt-0.5 block js-error" data-for="annual_income">@error('annual_income'){{ $message }}@enderror</span>
                 </div>
                 <div>
                     <label for="tin_number" class="block text-[11px] font-semibold uppercase text-slate-900 mb-1.5">{{ __('TIN Number') }}</label>
-                    <input type="text" name="tin_number" id="tin_number" value="{{ old('tin_number', $user->tin_number) }}"
-                           placeholder="12-digit TIN code"
+                    <input type="text" name="tin_number" id="tin_number" maxlength="12" value="{{ old('tin_number', $user->tin_number) }}"
+                           placeholder="{{ __('12-digit TIN code') }}"
                            class="w-full px-3.5 py-2.5 text-xs rounded-lg border {{ $errors->has('tin_number') ? 'border-rose-400' : 'border-slate-200' }} outline-none focus:ring-1 focus:ring-gov-green bg-white">
                     <span class="text-[11px] text-rose-500 font-semibold mt-0.5 block js-error" data-for="tin_number">@error('tin_number'){{ $message }}@enderror</span>
                 </div>
@@ -318,15 +324,35 @@
         loading: "{{ __('Loading...') }}",
         selectDistrictFirst: "{{ __('Select District First') }}",
         selectUpazila: "{{ __('Select Upazila / Thana') }}",
+        failedLoadUpazilas: "{{ __('Unable to load upazilas. Please try again.') }}",
+        noFileChosen: "{{ __('No file chosen') }}",
         fieldRequired: "{{ __('This field is required.') }}",
+        nameEnValid: "{{ __('Full Name (English) must contain only English letters.') }}",
+        nameBnValid: "{{ __('Full Name (Bengali) must contain valid Bengali characters.') }}",
         emailValid: "{{ __('Please enter a valid email address.') }}",
         phoneValid: "{{ __('The mobile number must be a valid 11-digit Bangladeshi phone number (e.g. 01712345678).') }}",
         nidValid: "{{ __('National ID (NID) must be exactly 10 or 17 digits.') }}",
+        dobValid: "{{ __('Applicant must be at least 18 years old and Date of Birth cannot be in the future.') }}",
+        spouseRequired: "{{ __('Spouse Name is required when Marital Status is Married.') }}",
+        photoTypeInvalid: "{{ __('Profile photo must be a JPG, PNG, or WEBP image.') }}",
+        photoSizeInvalid: "{{ __('Profile photo must not exceed 2MB.') }}",
+        incomeNegative: "{{ __('Annual income cannot be negative.') }}",
+        tinValid: "{{ __('TIN number must be a valid 12-digit numeric code.') }}",
         curPassRequired: "{{ __('Current password is required to change your password.') }}",
         newPassRequired: "{{ __('New password is required.') }}",
         passMin6: "{{ __('The password must be at least 6 characters.') }}",
-        passMismatch: "{{ __('Confirm new password does not match.') }}"
+        passMismatch: "{{ __('Confirm new password does not match.') }}",
+        validationBanner: "{{ __('Please fix the highlighted field error(s) below before saving.') }}",
+        securityBanner: "{{ __('Please fix the highlighted password error(s) below.') }}"
     };
+    const MAX_DOB_DATE = "{{ now()->subYears(18)->format('Y-m-d') }}";
+    const ALLOWED_PHOTO_EXTS = ['jpg', 'jpeg', 'png', 'webp'];
+    const ALLOWED_PHOTO_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
+    const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+    const EN_NAME_PATTERN = /^[A-Za-z\s.\-'\/&]+$/;
+    const EN_LETTER_CHECK = /[A-Za-z]/;
+    const BN_NAME_PATTERN = /^[\u0980-\u09FF\s().,:\-\/'’]+$/;
+    const BN_LETTER_CHECK = /[\u0985-\u09B9\u09DC-\u09DF\u09CE]/;
 
     function getCurrentActiveTab() {
         const activeInput = document.getElementById('active_tab');
@@ -367,7 +393,12 @@
         if (!districtId) { sel.innerHTML = `<option value="">${i18n.selectDistrictFirst}</option>`; return; }
 
         fetch(`/api/districts/${districtId}/upazilas`)
-            .then(r => r.json())
+            .then(r => {
+                if (!r.ok) {
+                    throw new Error(`HTTP ${r.status}`);
+                }
+                return r.json();
+            })
             .then(data => {
                 sel.innerHTML = `<option value="">${i18n.selectUpazila}</option>`;
                 data.forEach(u => {
@@ -376,11 +407,34 @@
                     sel.innerHTML += `<option value="${u.id}" ${sel2}>${upzName}</option>`;
                 });
                 sel.disabled = false;
+            })
+            .catch(() => {
+                sel.innerHTML = `<option value="">${i18n.failedLoadUpazilas}</option>`;
+                sel.disabled = false;
             });
     }
 
-    function showIncompleteError() {
+    function validateProfilePhotoFile(file) {
+        if (!file) return null;
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        const validExt = ALLOWED_PHOTO_EXTS.includes(ext);
+        const validMime = !file.type || ALLOWED_PHOTO_MIMES.includes(file.type.toLowerCase());
+        if (!validExt || !validMime) {
+            return i18n.photoTypeInvalid;
+        }
+        if (file.size > MAX_PHOTO_BYTES) {
+            return i18n.photoSizeInvalid;
+        }
+        return null;
+    }
+
+    function showIncompleteError(tabName = null) {
         const box = document.getElementById('profile-incomplete-error');
+        const txt = document.getElementById('profile-incomplete-error-text');
+        const currentTab = tabName || getCurrentActiveTab();
+        if (txt) {
+            txt.textContent = currentTab === 'security' ? i18n.securityBanner : i18n.validationBanner;
+        }
         if (box) box.classList.remove('hidden');
     }
 
@@ -431,6 +485,42 @@
                 }
             });
 
+            const photoInput = document.getElementById('profile_photo');
+            if (photoInput && photoInput.files && photoInput.files[0]) {
+                const photoErr = validateProfilePhotoFile(photoInput.files[0]);
+                if (photoErr) {
+                    isValid = false;
+                    photoInput.classList.add('border-rose-400');
+                    const errorSpan = panel.querySelector('.js-error[data-for="profile_photo"]');
+                    if (errorSpan) errorSpan.textContent = photoErr;
+                    if (!firstInvalidEl) firstInvalidEl = photoInput;
+                }
+            }
+
+            const nameInput = document.getElementById('name');
+            if (nameInput && nameInput.value.trim() !== '') {
+                const v = nameInput.value.trim();
+                if (!EN_NAME_PATTERN.test(v) || !EN_LETTER_CHECK.test(v)) {
+                    isValid = false;
+                    nameInput.classList.add('border-rose-400');
+                    const errorSpan = panel.querySelector('.js-error[data-for="name"]');
+                    if (errorSpan) errorSpan.textContent = i18n.nameEnValid;
+                    if (!firstInvalidEl) firstInvalidEl = nameInput;
+                }
+            }
+
+            const nameBnInput = document.getElementById('name_bn');
+            if (nameBnInput && nameBnInput.value.trim() !== '') {
+                const v = nameBnInput.value.trim();
+                if (!BN_NAME_PATTERN.test(v) || !BN_LETTER_CHECK.test(v)) {
+                    isValid = false;
+                    nameBnInput.classList.add('border-rose-400');
+                    const errorSpan = panel.querySelector('.js-error[data-for="name_bn"]');
+                    if (errorSpan) errorSpan.textContent = i18n.nameBnValid;
+                    if (!firstInvalidEl) firstInvalidEl = nameBnInput;
+                }
+            }
+
             const emailInput = document.getElementById('email');
             if (emailInput && emailInput.value.trim() !== '') {
                 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -466,6 +556,27 @@
                     if (!firstInvalidEl) firstInvalidEl = nidInput;
                 }
             }
+
+            const dobInput = document.getElementById('dob');
+            if (dobInput && dobInput.value.trim() !== '') {
+                if (dobInput.value > MAX_DOB_DATE || dobInput.value < '1900-01-01') {
+                    isValid = false;
+                    dobInput.classList.add('border-rose-400');
+                    const errorSpan = panel.querySelector('.js-error[data-for="dob"]');
+                    if (errorSpan) errorSpan.textContent = i18n.dobValid;
+                    if (!firstInvalidEl) firstInvalidEl = dobInput;
+                }
+            }
+
+            const maritalSelect = document.getElementById('marital_status');
+            const spouseInput = document.getElementById('spouse_name');
+            if (maritalSelect && maritalSelect.value === 'Married' && spouseInput && spouseInput.value.trim() === '') {
+                isValid = false;
+                spouseInput.classList.add('border-rose-400');
+                const errorSpan = panel.querySelector('.js-error[data-for="spouse_name"]');
+                if (errorSpan) errorSpan.textContent = i18n.spouseRequired;
+                if (!firstInvalidEl) firstInvalidEl = spouseInput;
+            }
         } else if (tabName === 'address' || tabName === 'education') {
             const requiredFields = panel.querySelectorAll('[required]');
             requiredFields.forEach(el => {
@@ -479,6 +590,31 @@
                     if (!firstInvalidEl) firstInvalidEl = el;
                 }
             });
+
+            if (tabName === 'education') {
+                const incomeInput = document.getElementById('annual_income');
+                if (incomeInput && incomeInput.value.trim() !== '') {
+                    const num = Number(incomeInput.value);
+                    if (Number.isNaN(num) || num < 0) {
+                        isValid = false;
+                        incomeInput.classList.add('border-rose-400');
+                        const errorSpan = panel.querySelector('.js-error[data-for="annual_income"]');
+                        if (errorSpan) errorSpan.textContent = i18n.incomeNegative;
+                        if (!firstInvalidEl) firstInvalidEl = incomeInput;
+                    }
+                }
+
+                const tinInput = document.getElementById('tin_number');
+                if (tinInput && tinInput.value.trim() !== '') {
+                    if (!/^\d{12}$/.test(tinInput.value.trim())) {
+                        isValid = false;
+                        tinInput.classList.add('border-rose-400');
+                        const errorSpan = panel.querySelector('.js-error[data-for="tin_number"]');
+                        if (errorSpan) errorSpan.textContent = i18n.tinValid;
+                        if (!firstInvalidEl) firstInvalidEl = tinInput;
+                    }
+                }
+            }
         } else if (tabName === 'security') {
             const currentPass = document.getElementById('current_password');
             const newPass = document.getElementById('password');
@@ -520,7 +656,7 @@
         }
 
         if (!isValid) {
-            showIncompleteError();
+            showIncompleteError(tabName);
             if (firstInvalidEl) {
                 firstInvalidEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
@@ -552,10 +688,31 @@
 
         switchTab(initialTab);
 
+        document.getElementById('marital_status')?.addEventListener('change', function () {
+            const star = document.getElementById('spouse-required-star');
+            if (star) {
+                star.classList.toggle('hidden', this.value !== 'Married');
+            }
+        });
+
         document.getElementById('profile_photo')?.addEventListener('change', function () {
             const file = this.files && this.files[0];
+            const filenameEl = document.getElementById('profile-photo-filename');
+            const errorSpan = document.querySelector('.js-error[data-for="profile_photo"]');
+            if (filenameEl) {
+                filenameEl.textContent = file ? file.name : i18n.noFileChosen;
+            }
             if (file) {
-                if (!file.type.startsWith('image/')) return;
+                const photoErr = validateProfilePhotoFile(file);
+                if (photoErr) {
+                    this.classList.add('border-rose-400');
+                    if (errorSpan) errorSpan.textContent = photoErr;
+                    showIncompleteError('personal');
+                    return;
+                }
+                this.classList.remove('border-rose-400');
+                if (errorSpan) errorSpan.textContent = '';
+                checkAndHideIncompleteError('personal');
                 const reader = new FileReader();
                 reader.onload = function (e) {
                     const img = document.getElementById('profile-photo-preview');
@@ -572,7 +729,7 @@
             }
         });
 
-        document.querySelectorAll('#profile-form input, #profile-form select, #profile-form textarea').forEach(el => {
+        document.querySelectorAll('#profile-form input:not([type="file"]), #profile-form select, #profile-form textarea').forEach(el => {
             const clearError = function () {
                 if (el.classList.contains('border-rose-400')) {
                     el.classList.remove('border-rose-400');

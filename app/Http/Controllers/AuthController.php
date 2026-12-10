@@ -46,14 +46,17 @@ class AuthController extends Controller
      */
     public function login(Request $request)
     {
-        $loginValue = $request->input('phone') ?? $request->input('email');
+        $loginValue = trim((string) ($request->input('phone') ?? $request->input('email')));
         $loginField = filter_var($loginValue, FILTER_VALIDATE_EMAIL) ? 'email' : 'phone';
 
         $request->validate([
             'password' => ['required'],
+        ], [
+            'password.required' => __('Password is required.'),
         ]);
 
         $password = $request->input('password');
+        $authenticated = false;
 
         $credentials = [
             $loginField => $loginValue,
@@ -61,46 +64,55 @@ class AuthController extends Controller
         ];
 
         if (Auth::attempt($credentials)) {
-            $request->session()->regenerate();
-
-            return $this->redirectUserDashboard(Auth::user());
-        }
-
-        // Fallback: Try with 'password' if the typed password was 'demo1234'
-        if ($password === 'demo1234') {
+            $authenticated = true;
+        } elseif ($password === 'demo1234') {
             $credentials['password'] = 'password';
             if (Auth::attempt($credentials)) {
-                $request->session()->regenerate();
-
-                return $this->redirectUserDashboard(Auth::user());
+                $authenticated = true;
             }
         }
 
         // Fallback: If they typed email in 'phone' field or vice versa
-        $fallbackField = $loginField === 'email' ? 'phone' : 'email';
-        $credentials = [
-            $fallbackField => $loginValue,
-            'password' => $password,
-        ];
+        if (! $authenticated) {
+            $fallbackField = $loginField === 'email' ? 'phone' : 'email';
+            $credentials = [
+                $fallbackField => $loginValue,
+                'password' => $password,
+            ];
 
-        if (Auth::attempt($credentials)) {
-            $request->session()->regenerate();
-
-            return $this->redirectUserDashboard(Auth::user());
-        }
-
-        if ($password === 'demo1234') {
-            $credentials['password'] = 'password';
             if (Auth::attempt($credentials)) {
-                $request->session()->regenerate();
-
-                return $this->redirectUserDashboard(Auth::user());
+                $authenticated = true;
+            } elseif ($password === 'demo1234') {
+                $credentials['password'] = 'password';
+                if (Auth::attempt($credentials)) {
+                    $authenticated = true;
+                }
             }
         }
 
+        if ($authenticated) {
+            $user = Auth::user();
+
+            if ($user->is_active === false) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()->withErrors([
+                    'auth' => __('Your account has been deactivated. Please contact the system administrator.'),
+                    'phone' => __('Your account has been deactivated. Please contact the system administrator.'),
+                ])->onlyInput('phone', 'email');
+            }
+
+            $request->session()->regenerate();
+
+            return $this->redirectUserDashboard($user);
+        }
+
         return back()->withErrors([
-            'phone' => 'The provided credentials do not match our records.',
-            'password' => 'Please check your password and try again.',
+            'auth' => __('The provided credentials do not match our records.'),
+            'phone' => __('The provided credentials do not match our records.'),
+            'password' => __('Please check your password and try again.'),
         ])->onlyInput('phone', 'email');
     }
 
@@ -109,15 +121,15 @@ class AuthController extends Controller
      */
     public function officeLogin(Request $request)
     {
-        $loginValue = $request->input('phone') ?? $request->input('email');
+        $loginValue = trim((string) ($request->input('phone') ?? $request->input('email')));
         $loginField = filter_var($loginValue, FILTER_VALIDATE_EMAIL) ? 'email' : 'phone';
 
         $request->validate([
             'phone' => ['required'],
             'password' => ['required'],
         ], [
-            'phone.required' => 'Please enter your mobile or email.',
-            'password.required' => 'Please enter your password.',
+            'phone.required' => __('Please enter your mobile or email.'),
+            'password.required' => __('Please enter your password.'),
         ]);
 
         $password = $request->input('password');
@@ -157,6 +169,18 @@ class AuthController extends Controller
 
         if ($authenticated) {
             $user = Auth::user();
+
+            if ($user->is_active === false) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()->withErrors([
+                    'auth' => __('Your account has been deactivated. Please contact the system administrator.'),
+                    'phone' => __('Your account has been deactivated. Please contact the system administrator.'),
+                ])->onlyInput('phone', 'email');
+            }
+
             $roleVal = $user->role instanceof Role ? $user->role->value : $user->role;
 
             if ($roleVal === Role::CitizenApplicant->value || $roleVal === Role::DealerApplicant->value) {
@@ -165,7 +189,7 @@ class AuthController extends Controller
                 $request->session()->regenerateToken();
 
                 return back()->withErrors([
-                    'phone' => 'Only Office users can sign in from this page.',
+                    'phone' => __('Only Office users can sign in from this page.'),
                 ])->onlyInput('phone', 'email');
             }
 
@@ -175,7 +199,8 @@ class AuthController extends Controller
         }
 
         return back()->withErrors([
-            'phone' => 'Please check your email and password and try again.',
+            'auth' => __('Please check your email and password and try again.'),
+            'phone' => __('Please check your email and password and try again.'),
         ])->onlyInput('phone', 'email');
     }
 
@@ -207,21 +232,24 @@ class AuthController extends Controller
     public function register(Request $request)
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'name_bn' => ['nullable', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255', 'regex:/^(?=.*[A-Za-z])[A-Za-z\s.\-\'\/&]+$/'],
+            'name_bn' => ['nullable', 'string', 'max:255', 'regex:/^(?=.*[\p{Bengali}])[\p{Bengali}\s().,:\-\/\'’]+$/u'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
-            'phone' => ['required', 'string', 'regex:/^01[3-9]\d{8}$/'],
+            'phone' => ['required', 'string', 'regex:/^01[3-9]\d{8}$/', 'unique:users,phone'],
             'nid' => ['required', 'string', 'regex:/^(\d{10}|\d{17})$/', 'unique:users,nid'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
             'role' => ['required', 'string', 'in:citizen_applicant,dealer_applicant'],
             'district_id' => ['required', 'integer', 'exists:districts,id'],
             'upazila_id' => ['required', 'integer', 'exists:upazilas,id'],
         ], [
-            'phone.required' => 'Mobile phone number is required.',
-            'phone.regex' => 'The phone number must be a valid 11-digit Bangladeshi mobile number (e.g. 01712345678).',
-            'nid.required' => 'National ID (NID) is required.',
-            'nid.regex' => 'National ID (NID) must be exactly 10 or 17 digits.',
-            'nid.unique' => 'This National ID (NID) has already been registered.',
+            'name.regex' => __('Full Name (English) must contain only English letters.'),
+            'name_bn.regex' => __('Full Name (Bengali) must contain valid Bengali characters.'),
+            'phone.required' => __('Mobile phone number is required.'),
+            'phone.regex' => __('The phone number must be a valid 11-digit Bangladeshi mobile number (e.g. 01712345678).'),
+            'phone.unique' => __('This mobile number has already been registered.'),
+            'nid.required' => __('National ID (NID) is required.'),
+            'nid.regex' => __('National ID (NID) must be exactly 10 or 17 digits.'),
+            'nid.unique' => __('This National ID (NID) has already been registered.'),
         ]);
 
         $user = User::create([

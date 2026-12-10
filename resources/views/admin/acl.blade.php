@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'ACL / Role Permissions')
+@section('title', __('ACL / Permissions'))
 
 @section('content')
 <div class="max-w-full space-y-5">
@@ -10,11 +10,11 @@
 
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-                <h2 class="text-2xl font-bold font-serif text-slate-900 leading-tight">Access Control List (ACL) & Role-Based Permissions</h2>
-                <p class="text-xs text-slate-500 mt-1 font-medium">Super Admin &bull; fine-grained per-module permissions (BRS §5.13 &bull; FR-ADM-03)</p>
+                <h2 class="text-2xl font-bold font-serif text-slate-900 leading-tight">{{ __('Access Control List (ACL) & Role-Based Permissions') }}</h2>
+                <p class="text-xs text-slate-500 mt-1 font-medium">{{ __('Super Admin · fine-grained per-module permissions (BRS §5.13 · FR-ADM-03)') }}</p>
             </div>
             <button type="submit" class="px-4 py-2 bg-gov-green hover:bg-gov-light text-white font-semibold text-xs rounded-lg transition-colors flex items-center space-x-1.5 shadow-sm self-start sm:self-auto">
-                <span><i class="fa-solid fa-floppy-disk"></i></span><span>Save Matrix</span>
+                <span><i class="fa-solid fa-floppy-disk"></i></span><span>{{ __('Save Matrix') }}</span>
             </button>
         </div>
 
@@ -83,7 +83,7 @@
         <!-- Role List -->
         <div class="divide-y divide-slate-50">
             @php
-            $systemRoleList = [
+            $systemRoleList = $systemRoleList ?? [
                 'citizen_applicant'  => 'Citizen Applicant',
                 'dealer_applicant'   => 'Dealer Applicant',
                 'dc_front_desk'      => 'DC Office — Front Desk',
@@ -95,7 +95,9 @@
                 'dgfi_officer'       => 'DGFI Officer',
                 'moha_desk'          => 'MoHA Desk',
                 'joint_secretary'    => 'Joint Secretary',
+                'national_screening_committee' => 'National Screening Committee',
                 'senior_secretary'   => 'Senior Secretary',
+                'executive'          => 'Executive',
                 'system_admin'       => 'System Admin',
             ];
             $customRoleList = json_decode(\App\Models\Setting::get('custom_roles', '{}'), true) ?: [];

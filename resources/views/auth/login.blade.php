@@ -310,8 +310,13 @@
 
                 <!-- Validation Summary Alert -->
                 <div id="loginValidationAlert" class="{{ $errors->any() ? '' : 'hidden' }} p-4 bg-red-50 border border-red-200 text-red-800 text-xs rounded-xl font-semibold space-y-1">
-                    <span class="block text-sm font-bold font-serif">
-                        <i class="fa-solid fa-triangle-exclamation mr-1"></i> Please fill in the highlighted required field(s) below before continuing.
+                    <span id="loginValidationAlertText" class="block text-sm font-bold font-serif">
+                        <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+                        @if($errors->any())
+                            {{ $errors->first('auth') ?: $errors->first('phone') ?: $errors->first('email') ?: $errors->first('password') }}
+                        @else
+                            {{ __('Please fill in the highlighted required field(s) below before continuing.') }}
+                        @endif
                     </span>
                 </div>
 
@@ -343,7 +348,7 @@
                                 {{ $errors->first('phone') ?: $errors->first('email') }}
                             </span>
                         @endif
-                        <span id="js-error-login-identifier" class="text-[11px] text-rose-500 font-semibold mt-1 hidden">Enter a valid mobile number (01XXXXXXXXX) or email address.</span>
+                        <span id="js-error-login-identifier" class="text-[11px] text-rose-500 font-semibold mt-1 hidden">{{ __('Enter a valid mobile number (01XXXXXXXXX) or email address.') }}</span>
                     </div>
 
                     <div>
@@ -357,7 +362,7 @@
                         @error('password')
                             <span class="text-[11px] text-rose-500 font-semibold mt-1 block">{{ $message }}</span>
                         @enderror
-                        <span id="js-error-login-password" class="text-[11px] text-rose-500 font-semibold mt-1 hidden">Password is required.</span>
+                        <span id="js-error-login-password" class="text-[11px] text-rose-500 font-semibold mt-1 hidden">{{ __('Password is required.') }}</span>
                     </div>
                 </div>
 
@@ -524,7 +529,15 @@
             if (!password.value) { markLoginInvalid('login-password'); isValid = false; } else { markLoginValid('login-password'); }
 
             if (alertBox) {
-                isValid ? alertBox.classList.add('hidden') : alertBox.classList.remove('hidden');
+                if (isValid) {
+                    alertBox.classList.add('hidden');
+                } else {
+                    const alertText = document.getElementById('loginValidationAlertText');
+                    if (alertText) {
+                        alertText.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1"></i> ' + @json(__('Please fill in the highlighted required field(s) below before continuing.'));
+                    }
+                    alertBox.classList.remove('hidden');
+                }
             }
 
             return isValid;

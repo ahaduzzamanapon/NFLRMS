@@ -10,6 +10,8 @@
     };
 
     $typeMap = [
+        'new' => __('New Firearm License'),
+        'renewal' => __('Renew Licence'),
         'new_license' => __('New License'),
         'new_firearm_license' => __('New Firearm License'),
         'new_dealing_license' => __('New Dealing Licence (Form K)'),
@@ -66,7 +68,12 @@
         </div>
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
             <span class="text-[10px] sm:text-[11px] font-semibold uppercase text-slate-400 tracking-wider">{{ __('Requires Action') }}</span>
-            @php $reqAction = $applications->whereIn('status', ['payment_pending', 'rejected'])->count(); @endphp
+            @php
+                $reqAction = $applications->filter(function ($a) {
+                    return in_array($a->status, ['payment_pending', 'waiting_for_license_fee', 'returned'], true)
+                        || str_starts_with((string) $a->status, 'rejected');
+                })->count();
+            @endphp
             <p class="text-2xl font-bold font-serif text-rose-600 mt-1">{{ $isBn ? $toBnDigits($reqAction) : $reqAction }}</p>
         </div>
     </div>
@@ -130,6 +137,9 @@
                                     {{ $typeName }}
                                     <span class="text-[10px] text-slate-400 block font-normal">
                                         {{ __($app->firearm_details['weapon_type'] ?? 'Firearms Licensing') }}
+                                        @if(!empty($app->firearm_details['purpose']))
+                                            &bull; {{ \Illuminate\Support\Str::limit($app->firearm_details['purpose'], 40) }}
+                                        @endif
                                     </span>
                                 </td>
                                 <td class="py-3.5 px-4 text-slate-600 font-medium">

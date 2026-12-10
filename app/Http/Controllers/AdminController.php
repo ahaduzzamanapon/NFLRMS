@@ -11,10 +11,13 @@ use App\Models\License;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\Vetting;
+use App\Services\SimplePdfGenerator;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class AdminController extends Controller
 {
@@ -54,29 +57,73 @@ class AdminController extends Controller
             'total_ammunition' => 5000,
         ];
 
-        // Top 8 Districts for District-wise License Statistics Chart
-        $districtStats = [
-            ['name' => 'Dhaka', 'count' => 4850, 'approved' => 4120, 'pending' => 480, 'percentage' => 32.6],
-            ['name' => 'Chattogram', 'count' => 2940, 'approved' => 2480, 'pending' => 340, 'percentage' => 19.8],
-            ['name' => 'Rajshahi', 'count' => 1820, 'approved' => 1520, 'pending' => 210, 'percentage' => 12.3],
-            ['name' => 'Khulna', 'count' => 1460, 'approved' => 1210, 'pending' => 180, 'percentage' => 9.8],
-            ['name' => 'Sylhet', 'count' => 1250, 'approved' => 1050, 'pending' => 140, 'percentage' => 8.4],
-            ['name' => 'Barisal', 'count' => 980, 'approved' => 820, 'pending' => 110, 'percentage' => 6.6],
-            ['name' => 'Rangpur', 'count' => 870, 'approved' => 740, 'pending' => 90, 'percentage' => 5.9],
-            ['name' => 'Mymensingh', 'count' => 680, 'approved' => 580, 'pending' => 80, 'percentage' => 4.6],
-        ];
+        // Live District-wise License & Application Statistics (derived from real records)
+        $overviewLicenses = OverviewController::getLicensesData();
+        $dbLicenses = License::with(['application.district', 'application.upazila', 'user.district', 'user.upazila'])->get();
+        $dbApps = Application::with(['district', 'upazila'])->get();
 
-        // Top 8 Thanas for Thana-wise License Statistics Chart
-        $thanaStats = [
-            ['name' => 'Gulshan', 'count' => 1240, 'district' => 'Dhaka', 'percentage' => 8.3],
-            ['name' => 'Dhanmondi', 'count' => 980, 'district' => 'Dhaka', 'percentage' => 6.6],
-            ['name' => 'Uttara', 'count' => 890, 'district' => 'Dhaka', 'percentage' => 6.0],
-            ['name' => 'Kotwali', 'count' => 750, 'district' => 'Chattogram', 'percentage' => 5.1],
-            ['name' => 'Mirpur', 'count' => 680, 'district' => 'Dhaka', 'percentage' => 4.6],
-            ['name' => 'Boalia', 'count' => 540, 'district' => 'Rajshahi', 'percentage' => 3.6],
-            ['name' => 'Panchlaish', 'count' => 490, 'district' => 'Chattogram', 'percentage' => 3.3],
-            ['name' => 'Sadarganj', 'count' => 420, 'district' => 'Sylhet', 'percentage' => 2.8],
-        ];
+        $districtBuckets = [];
+        $thanaBuckets = [];
+
+        if ($dbApps->isNotEmpty() || $dbLicenses->isNotEmpty()) {
+            foreach ($dbApps as $app) {
+                $dName = $app->district?->name ?? 'Unknown';
+                if (! isset($districtBuckets[$dName])) {
+                    $districtBuckets[$dName] = ['name' => $dName, 'count' => 0, 'approved' => 0, 'pending' => 0];
+                }
+                $districtBuckets[$dName]['count']++;
+                if (in_array($app->status, ['approved', 'license_issued'], true)) {
+                    $districtBuckets[$dName]['approved']++;
+                } elseif (! str_starts_with((string) $app->status, 'rejected')) {
+                    $districtBuckets[$dName]['pending']++;
+                }
+
+                $uName = $app->upazila?->name;
+                if ($uName) {
+                    $tKey = $uName.'|'.$dName;
+                    if (! isset($thanaBuckets[$tKey])) {
+                        $thanaBuckets[$tKey] = ['name' => $uName, 'district' => $dName, 'count' => 0];
+                    }
+                    $thanaBuckets[$tKey]['count']++;
+                }
+            }
+        } else {
+            foreach ($overviewLicenses as $lic) {
+                $dName = $lic['district'] ?? 'Dhaka';
+                if (! isset($districtBuckets[$dName])) {
+                    $districtBuckets[$dName] = ['name' => $dName, 'count' => 0, 'approved' => 0, 'pending' => 0];
+                }
+                $districtBuckets[$dName]['count']++;
+                if (($lic['status'] ?? '') === 'Approved') {
+                    $districtBuckets[$dName]['approved']++;
+                } elseif (($lic['status'] ?? '') === 'Pending') {
+                    $districtBuckets[$dName]['pending']++;
+                }
+
+                $uName = $lic['thana'] ?? ($dName.' Sadar');
+                $tKey = $uName.'|'.$dName;
+                if (! isset($thanaBuckets[$tKey])) {
+                    $thanaBuckets[$tKey] = ['name' => $uName, 'district' => $dName, 'count' => 0];
+                }
+                $thanaBuckets[$tKey]['count']++;
+            }
+        }
+
+        usort($districtBuckets, fn ($a, $b) => $b['count'] <=> $a['count']);
+        $totalDistrictRecords = max(1, array_sum(array_column($districtBuckets, 'count')));
+        $districtStats = array_slice(array_map(function ($item) use ($totalDistrictRecords) {
+            $item['percentage'] = round(($item['count'] / $totalDistrictRecords) * 100, 1);
+
+            return $item;
+        }, $districtBuckets), 0, 8);
+
+        usort($thanaBuckets, fn ($a, $b) => $b['count'] <=> $a['count']);
+        $totalThanaRecords = max(1, array_sum(array_column($thanaBuckets, 'count')));
+        $thanaStats = array_slice(array_map(function ($item) use ($totalThanaRecords) {
+            $item['percentage'] = round(($item['count'] / $totalThanaRecords) * 100, 1);
+
+            return $item;
+        }, $thanaBuckets), 0, 8);
 
         $recentActivities = ApplicationLog::with(['application', 'actor'])
             ->latest()
@@ -86,27 +133,54 @@ class AdminController extends Controller
         return view('admin.home', compact('stats', 'recentActivities', 'districtStats', 'thanaStats'));
     }
 
-    public function userManagement()
+    /**
+     * Record a System Administrator configuration / CRUD action in the immutable audit log.
+     */
+    protected function logAdminAction(string $action, string $remarks): void
     {
-        $users = User::with(['district', 'upazila'])->orderBy('name')->get();
+        try {
+            ApplicationLog::create([
+                'application_id' => null,
+                'action' => $action,
+                'from_status' => 'system',
+                'to_status' => 'completed',
+                'actor_id' => auth()->id(),
+                'remarks' => $remarks,
+            ]);
+        } catch (\Throwable $e) {
+            // Do not interrupt admin action if migration has not yet run on an external DB
+        }
+    }
+
+    public function userManagement(Request $request)
+    {
+        $query = User::with(['district', 'upazila'])->orderBy('name');
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->input('search'));
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('role')) {
+            $query->where('role', $request->input('role'));
+        }
+
+        if ($request->filled('status')) {
+            if ($request->input('status') === 'active') {
+                $query->where('is_active', true);
+            } elseif ($request->input('status') === 'inactive') {
+                $query->where('is_active', false);
+            }
+        }
+
+        $users = $query->get();
         $districts = District::orderBy('name')->get();
 
-        $defaultRoles = [
-            'citizen_applicant' => 'Citizen Applicant',
-            'dealer_applicant' => 'Dealer Applicant',
-            'dc_front_desk' => 'DC Office — Front Desk',
-            'dc_jm_branch' => 'DC Office — JM Branch',
-            'district_commissioner' => 'District Commissioner',
-            'police_officer' => 'Police Officer (SP/Thana)',
-            'special_branch' => 'Special Branch (SB)',
-            'nsi_officer' => 'NSI Officer',
-            'dgfi_officer' => 'DGFI Officer',
-            'moha_desk' => 'MoHA Desk',
-            'joint_secretary' => 'Joint Secretary',
-            'senior_secretary' => 'Senior Secretary',
-            'system_admin' => 'System Admin',
-        ];
-
+        $defaultRoles = $this->systemRoleList();
         $customRoles = json_decode(Setting::get('custom_roles', '{}'), true) ?: [];
         $roles = array_merge($defaultRoles, $customRoles);
 
@@ -116,23 +190,31 @@ class AdminController extends Controller
     public function storeUser(Request $request)
     {
         $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'min:2', 'max:255', 'regex:/^(?=.*[A-Za-z])[A-Za-z\s.\-\'\/&]+$/'],
             'email' => ['required', 'email', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'regex:/^01[3-9]\d{8}$/', 'unique:users,phone'],
             'password' => ['required', 'min:8'],
             'role' => ['required', 'string'],
             'district_id' => ['nullable', 'integer'],
+        ], [
+            'name.regex' => __('Full Name must contain only valid English letters.'),
+            'phone.regex' => __('Mobile phone must be a valid 11-digit Bangladeshi number (e.g. 01712345678).'),
+            'phone.unique' => __('This mobile number is already assigned to another user.'),
         ]);
 
-        User::create([
-            'name' => $request->name,
-            'email' => $request->email,
+        $created = User::create([
+            'name' => trim($request->name),
+            'email' => trim($request->email),
+            'phone' => $request->filled('phone') ? trim($request->phone) : null,
             'password' => bcrypt($request->password),
             'role' => $request->role,
             'district_id' => $request->district_id,
             'is_active' => true,
         ]);
 
-        return redirect()->route('admin.users')->with('success', 'User created successfully.');
+        $this->logAdminAction('admin_user_created', "Created user '{$created->name}' ({$created->email}) with role '{$request->role}'.");
+
+        return redirect()->route('admin.users')->with('success', __('User created successfully.'));
     }
 
     public function editUser(string $encryptedId)
@@ -146,22 +228,7 @@ class AdminController extends Controller
         $user = User::findOrFail($id);
         $districts = District::orderBy('name')->get();
 
-        $defaultRoles = [
-            'citizen_applicant' => 'Citizen Applicant',
-            'dealer_applicant' => 'Dealer Applicant',
-            'dc_front_desk' => 'DC Office — Front Desk',
-            'dc_jm_branch' => 'DC Office — JM Branch',
-            'district_commissioner' => 'District Commissioner',
-            'police_officer' => 'Police Officer (SP/Thana)',
-            'special_branch' => 'Special Branch (SB)',
-            'nsi_officer' => 'NSI Officer',
-            'dgfi_officer' => 'DGFI Officer',
-            'moha_desk' => 'MoHA Desk',
-            'joint_secretary' => 'Joint Secretary',
-            'senior_secretary' => 'Senior Secretary',
-            'system_admin' => 'System Admin',
-        ];
-
+        $defaultRoles = $this->systemRoleList();
         $customRoles = json_decode(Setting::get('custom_roles', '{}'), true) ?: [];
         $roles = array_merge($defaultRoles, $customRoles);
 
@@ -179,16 +246,22 @@ class AdminController extends Controller
         $user = User::findOrFail($id);
 
         $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'min:2', 'max:255', 'regex:/^(?=.*[A-Za-z])[A-Za-z\s.\-\'\/&]+$/'],
             'email' => ['required', 'email', 'unique:users,email,'.$user->id],
+            'phone' => ['nullable', 'string', 'regex:/^01[3-9]\d{8}$/', Rule::unique('users', 'phone')->ignore($user->id)],
             'role' => ['required', 'string'],
             'district_id' => ['nullable', 'integer'],
             'password' => ['nullable', 'min:8'],
+        ], [
+            'name.regex' => __('Full Name must contain only valid English letters.'),
+            'phone.regex' => __('Mobile phone must be a valid 11-digit Bangladeshi number (e.g. 01712345678).'),
+            'phone.unique' => __('This mobile number is already assigned to another user.'),
         ]);
 
         $data = [
-            'name' => $request->name,
-            'email' => $request->email,
+            'name' => trim($request->name),
+            'email' => trim($request->email),
+            'phone' => $request->filled('phone') ? trim($request->phone) : null,
             'role' => $request->role,
             'district_id' => $request->district_id,
         ];
@@ -199,7 +272,9 @@ class AdminController extends Controller
 
         $user->update($data);
 
-        return redirect()->route('admin.users')->with('success', 'User updated successfully.');
+        $this->logAdminAction('admin_user_updated', "Updated user '{$user->name}' ({$user->email}), role '{$request->role}'.");
+
+        return redirect()->route('admin.users')->with('success', __('User updated successfully.'));
     }
 
     public function destroyUser(string $encryptedId)
@@ -213,12 +288,15 @@ class AdminController extends Controller
         $user = User::findOrFail($id);
 
         if ($user->id === auth()->id()) {
-            return redirect()->route('admin.users')->with('error', 'You cannot delete your own account.');
+            return redirect()->route('admin.users')->with('error', __('You cannot delete your own account.'));
         }
 
+        $deletedInfo = "{$user->name} ({$user->email})";
         $user->delete();
 
-        return redirect()->route('admin.users')->with('success', 'User deleted successfully.');
+        $this->logAdminAction('admin_user_deleted', "Deleted user account {$deletedInfo}.");
+
+        return redirect()->route('admin.users')->with('success', __('User deleted successfully.'));
     }
 
     public function toggleUser(string $encryptedId)
@@ -232,8 +310,11 @@ class AdminController extends Controller
         $user = User::findOrFail($id);
 
         $user->update(['is_active' => ! $user->is_active]);
+        $statusLabel = $user->is_active ? 'Active' : 'Inactive';
 
-        return redirect()->route('admin.users')->with('success', 'User status updated to '.($user->is_active ? 'Active' : 'Inactive').'.');
+        $this->logAdminAction('admin_user_toggled', "Changed status of user '{$user->name}' ({$user->email}) to {$statusLabel}.");
+
+        return redirect()->route('admin.users')->with('success', 'User status updated to '.$statusLabel.'.');
     }
 
     public function saveAcl(Request $request)
@@ -241,7 +322,9 @@ class AdminController extends Controller
         $permissions = $request->input('permissions', []);
         Setting::set('acl_matrix', json_encode($permissions));
 
-        return redirect()->route('admin.acl')->with('success', 'ACL permissions saved successfully.');
+        $this->logAdminAction('admin_acl_updated', 'Updated Access Control List (ACL) permissions matrix.');
+
+        return redirect()->route('admin.acl')->with('success', __('ACL permissions saved successfully.'));
     }
 
     public function saveApiConfig(Request $request)
@@ -254,13 +337,65 @@ class AdminController extends Controller
             'wh_approved', 'wh_issued', 'wh_secret',
         ];
 
+        $updatedFields = [];
         foreach ($fields as $field) {
             if ($request->has($field)) {
                 Setting::set($field, $request->input($field));
+                $updatedFields[] = $field;
             }
         }
 
-        return redirect()->route('admin.api_config')->with('success', 'API configuration saved successfully.');
+        $this->logAdminAction('admin_api_config_updated', 'Updated API integration configuration ('.count($updatedFields).' settings saved).');
+
+        return redirect()->route('admin.api_config')->with('success', __('API configuration saved successfully.'));
+    }
+
+    public function testApiConnection(Request $request)
+    {
+        $service = (string) $request->input('service', 'unknown');
+        $endpoint = trim((string) $request->input('endpoint', ''));
+        $host = trim((string) $request->input('host', ''));
+        $port = (int) $request->input('port', 587);
+
+        if ($service === 'smtp') {
+            if ($host === '') {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => __('Please enter an SMTP host before testing.'),
+                ], 422);
+            }
+
+            $ip = gethostbyname($host);
+            $dnsOk = filter_var($ip, FILTER_VALIDATE_IP) !== false && $ip !== $host;
+
+            return response()->json([
+                'status' => $dnsOk ? 'success' : 'warning',
+                'message' => $dnsOk
+                    ? __("SMTP host ':host' resolved (:ip) on port :port. Configuration format valid.", ['host' => $host, 'ip' => $ip, 'port' => $port])
+                    : __("SMTP host ':host' could not be resolved from this server. Verify host and firewall settings.", ['host' => $host]),
+            ]);
+        }
+
+        if ($endpoint === '' || ! filter_var($endpoint, FILTER_VALIDATE_URL)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => __('Please enter a valid HTTPS/HTTP endpoint URL before testing.'),
+            ], 422);
+        }
+
+        try {
+            $response = Http::timeout(5)->head($endpoint);
+
+            return response()->json([
+                'status' => 'success',
+                'message' => __('Connection test reached :url (HTTP :code).', ['url' => $endpoint, 'code' => $response->status()]),
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status' => 'warning',
+                'message' => __('Endpoint format valid, but remote server was unreachable: :err', ['err' => Str::limit($e->getMessage(), 120)]),
+            ]);
+        }
     }
 
     public function feeConfig()
@@ -292,38 +427,34 @@ class AdminController extends Controller
             'dealer_platform_new', 'dealer_platform_renewal',
         ];
 
+        $rules = [];
         foreach ($fields as $field) {
-            if ($request->has($field)) {
+            $rules[$field] = ['nullable', 'numeric', 'min:0'];
+        }
+        $request->validate($rules, [
+            '*.min' => __('Fee, fine, and SLA values cannot be negative.'),
+            '*.numeric' => __('Fee, fine, and SLA values must be valid numbers.'),
+        ]);
+
+        foreach ($fields as $field) {
+            if ($request->has($field) && $request->input($field) !== null && $request->input($field) !== '') {
                 Setting::set($field, $request->input($field));
             }
         }
 
-        // Return to the tab the user was editing (query param only, not persisted)
         $tab = $request->input('active_tab', 'citizen');
+        $this->logAdminAction('admin_fee_config_updated', "Updated Fee, Fine & SLA configuration (tab: {$tab}).");
 
-        return redirect()->route('admin.fee_config', ['tab' => $tab])->with('success', 'Fee configuration saved successfully.');
+        return redirect()->route('admin.fee_config', ['tab' => $tab])->with('success', __('Fee configuration saved successfully.'));
     }
 
     public function acl()
     {
-        $defaultRoles = [
-            'citizen_applicant' => 'Citizen Applicant',
-            'dealer_applicant' => 'Dealer Applicant',
-            'dc_front_desk' => 'DC Office — Front Desk',
-            'dc_jm_branch' => 'DC Office — JM Branch',
-            'district_commissioner' => 'District Commissioner',
-            'police_officer' => 'Police Officer (SP/Thana)',
-            'special_branch' => 'Special Branch (SB)',
-            'nsi_officer' => 'NSI Officer',
-            'dgfi_officer' => 'DGFI Officer',
-            'moha_desk' => 'MoHA Desk',
-            'joint_secretary' => 'Joint Secretary',
-            'senior_secretary' => 'Senior Secretary',
-            'system_admin' => 'System Admin',
-        ];
+        $defaultRoles = $this->systemRoleList();
 
         $customRoles = json_decode(Setting::get('custom_roles', '{}'), true) ?: [];
         $roles = array_merge($defaultRoles, $customRoles);
+        $systemRoleList = $defaultRoles;
 
         $modules = [
             'Citizen Portal', 'Dealer Portal', 'DC Office Queue', 'Police Vetting',
@@ -346,12 +477,14 @@ class AdminController extends Controller
             'MoHA — Political-4' => ['moha_desk' => 'approve'],
             'MoHA — Joint Secretary' => ['joint_secretary' => 'approve'],
             'MoHA — Minister' => ['senior_secretary' => 'approve'],
+            'National Screening Committee' => ['national_screening_committee' => 'approve'],
+            'Executive Dashboards' => ['executive' => 'read', 'system_admin' => 'approve'],
             'Audit Log' => ['system_admin' => 'approve'],
             'User Management' => ['system_admin' => 'approve'],
             'ACL / RBAC' => ['system_admin' => 'approve'],
             'API Configuration' => ['system_admin' => 'approve'],
             'Fee & Fine Config' => ['system_admin' => 'approve'],
-            'Reports' => ['system_admin' => 'approve'],
+            'Reports' => ['system_admin' => 'approve', 'senior_secretary' => 'read', 'executive' => 'read'],
             'Custom Comment' => ['system_admin' => 'approve'],
         ];
 
@@ -366,7 +499,7 @@ class AdminController extends Controller
             $filterRole = null;
         }
 
-        return view('admin.acl', compact('roles', 'modules', 'matrix', 'filterRole'));
+        return view('admin.acl', compact('roles', 'modules', 'matrix', 'filterRole', 'systemRoleList'));
     }
 
     public function addCustomRole(Request $request)
@@ -382,6 +515,7 @@ class AdminController extends Controller
         $customRoles[$key] = $name;
 
         Setting::set('custom_roles', json_encode($customRoles));
+        $this->logAdminAction('admin_role_created', "Added custom role '{$name}' ({$key}).");
 
         return redirect()->route('admin.acl')->with('success', 'Custom role "'.$name.'" added successfully.');
     }
@@ -399,6 +533,7 @@ class AdminController extends Controller
 
         unset($customRoles[$roleKey]);
         Setting::set('custom_roles', json_encode($customRoles));
+        $this->logAdminAction('admin_role_deleted', "Deleted custom role '{$roleKey}'.");
 
         return redirect()->route('admin.acl')->with('success', 'Custom role deleted successfully.');
     }
@@ -441,6 +576,7 @@ class AdminController extends Controller
 
         $customRoles[$key] = $name;
         Setting::set('custom_roles', json_encode($customRoles));
+        $this->logAdminAction('admin_role_created', "Created role '{$name}' ({$key}).");
 
         return redirect()->route('admin.roles')->with('success', 'Role "'.$name.'" created successfully.');
     }
@@ -492,7 +628,9 @@ class AdminController extends Controller
             'dgfi_officer' => 'DGFI Officer',
             'moha_desk' => 'MoHA Desk',
             'joint_secretary' => 'Joint Secretary',
+            'national_screening_committee' => 'National Screening Committee',
             'senior_secretary' => 'Senior Secretary',
+            'executive' => 'Executive',
             'system_admin' => 'System Admin',
         ];
     }
@@ -502,17 +640,53 @@ class AdminController extends Controller
         return view('admin.api_config');
     }
 
-    public function auditLog()
+    public function auditLog(Request $request)
     {
-        $logs = ApplicationLog::with(['application', 'actor'])
-            ->latest()
-            ->paginate(50);
+        $query = ApplicationLog::with(['application', 'actor'])->latest();
 
-        return view('admin.audit_log', compact('logs'));
+        if ($request->filled('search')) {
+            $search = trim((string) $request->input('search'));
+            $query->where(function ($q) use ($search) {
+                $q->where('remarks', 'like', "%{$search}%")
+                    ->orWhere('action', 'like', "%{$search}%")
+                    ->orWhereHas('actor', function ($aq) use ($search) {
+                        $aq->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('application', function ($apq) use ($search) {
+                        $apq->where('application_number', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        if ($request->filled('action')) {
+            $actionFilter = (string) $request->input('action');
+            if ($actionFilter === 'admin_only') {
+                $query->where('action', 'like', 'admin_%');
+            } else {
+                $query->where('action', $actionFilter);
+            }
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('created_at', '>=', $request->input('date_from'));
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('created_at', '<=', $request->input('date_to'));
+        }
+
+        $logs = $query->paginate(50)->withQueryString();
+        $actionTypes = ApplicationLog::select('action')->distinct()->orderBy('action')->pluck('action');
+
+        return view('admin.audit_log', compact('logs', 'actionTypes'));
     }
 
     public function reports()
     {
+        if (! auth()->user()->hasAclPermission('Reports', true)) {
+            abort(403, __('Access denied by ACL permissions.'));
+        }
         $stats = [
             'total_licenses' => License::count(),
             'total_apps' => Application::count(),
@@ -752,11 +926,11 @@ class AdminController extends Controller
                     $days = 11;
                     $rows[] = [
                         'app_no' => $app->application_number,
-                        'applicant' => $app->user->name ?? 'Applicant',
+                        'applicant' => $app->user?->name ?? 'Applicant',
                         'weapon' => $app->firearm_details['weapon_type'] ?? 'Handgun / Pistol',
-                        'desk' => $app->created_at->format('d M Y'),
-                        'joint_sec' => $app->created_at->addDays(4)->format('d M Y'),
-                        'minister' => $app->status === 'approved' ? $app->updated_at->format('d M Y') : 'Pending Approval',
+                        'desk' => $app->created_at ? $app->created_at->format('d M Y') : 'N/A',
+                        'joint_sec' => $app->created_at ? $app->created_at->copy()->addDays(4)->format('d M Y') : 'N/A',
+                        'minister' => $app->status === 'approved' ? ($app->updated_at?->format('d M Y') ?? 'Approved') : 'Pending Approval',
                         'total_days' => $days.' Days',
                         'sla' => 'WITHIN SLA',
                     ];
@@ -838,13 +1012,13 @@ class AdminController extends Controller
                 foreach ($licenses as $lic) {
                     $rows[] = [
                         'lic_no' => $lic->license_number,
-                        'holder' => $lic->user->name ?? 'Holder',
-                        'district' => $lic->application->district->name ?? 'District',
+                        'holder' => $lic->user?->name ?? 'Holder',
+                        'district' => $lic->application?->district?->name ?? 'District',
                         'issue' => optional($lic->issue_date)->format('d M Y') ?? 'N/A',
                         'expiry' => optional($lic->expiry_date)->format('d M Y') ?? 'N/A',
                         'qr_seal' => 'VERIFIED & ENCRYPTED',
                         'downloads' => 3,
-                        'status' => strtoupper($lic->status),
+                        'status' => strtoupper((string) $lic->status),
                     ];
                 }
                 if (empty($rows)) {
@@ -867,13 +1041,18 @@ class AdminController extends Controller
                 $headers = ['Log ID', 'Timestamp', 'Actor Name', 'Role', 'Application Ref', 'Action Performed', 'Remarks'];
                 $logs = ApplicationLog::with(['actor', 'application'])->latest()->take(50)->get();
                 foreach ($logs as $log) {
+                    $actorRole = $log->actor?->role;
+                    $roleText = $actorRole instanceof Role
+                        ? $actorRole->label()
+                        : ucwords(str_replace('_', ' ', (string) ($actorRole ?? 'System')));
+
                     $rows[] = [
                         'id' => 'LOG-'.$log->id,
-                        'timestamp' => $log->created_at->format('d M Y H:i:s'),
-                        'actor' => $log->actor->name ?? 'System',
-                        'role' => ucwords(str_replace('_', ' ', $log->actor->role ?? 'System')),
-                        'app_no' => $log->application->application_number ?? 'N/A',
-                        'action' => ucfirst(str_replace('_', ' ', $log->action)),
+                        'timestamp' => $log->created_at ? $log->created_at->format('d M Y H:i:s') : date('d M Y H:i:s'),
+                        'actor' => $log->actor?->name ?? 'System',
+                        'role' => $roleText,
+                        'app_no' => $log->application?->application_number ?? 'System Config',
+                        'action' => ucfirst(str_replace('_', ' ', (string) $log->action)),
                         'remarks' => $log->remarks ?? 'N/A',
                     ];
                 }
@@ -904,6 +1083,10 @@ class AdminController extends Controller
 
     public function runReport(Request $request, string $id)
     {
+        if (! auth()->user()->hasAclPermission('Reports', true)) {
+            abort(403, __('Access denied by ACL permissions.'));
+        }
+
         $reportData = $this->getReportData($id);
 
         if ($request->wantsJson() || $request->ajax()) {
@@ -929,14 +1112,18 @@ class AdminController extends Controller
 
     public function exportReport(Request $request, string $id, string $format)
     {
+        if (! auth()->user()->hasAclPermission('Reports', true)) {
+            abort(403, __('Access denied by ACL permissions.'));
+        }
+
         $reportData = $this->getReportData($id);
         $slug = Str::slug($reportData['meta']['name']);
-        $filename = strtoupper($reportData['meta']['id']).'-'.$slug.'.pdf';
+        $baseFilename = strtoupper($reportData['meta']['id']).'-'.$slug;
 
         if ($format === 'excel' || $format === 'csv' || $format === 'xlsx') {
             $headers = [
                 'Content-Type' => 'text/csv; charset=UTF-8',
-                'Content-Disposition' => 'attachment; filename="'.$filename.'.csv"',
+                'Content-Disposition' => 'attachment; filename="'.$baseFilename.'.csv"',
             ];
 
             $callback = function () use ($reportData) {
@@ -959,17 +1146,22 @@ class AdminController extends Controller
             return response()->stream($callback, 200, $headers);
         }
 
-        // PDF Export
-        return view('admin.reports_pdf', [
-            'reportData' => $reportData,
-            'filename' => $filename,
-            'title' => $reportData['meta']['name'],
-            'isAll' => false,
+        // Downloadable PDF Export (application/pdf)
+        $pdfBinary = app(SimplePdfGenerator::class)->generateSingleReport($reportData);
+
+        return response($pdfBinary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$baseFilename.'.pdf"',
+            'Content-Length' => (string) strlen($pdfBinary),
         ]);
     }
 
     public function exportAllReports(Request $request, string $format)
     {
+        if (! auth()->user()->hasAclPermission('Reports', true)) {
+            abort(403, __('Access denied by ACL permissions.'));
+        }
+
         $catalog = $this->getReportCatalogList();
         $allReportsData = [];
         foreach ($catalog as $id => $meta) {
@@ -1007,12 +1199,13 @@ class AdminController extends Controller
             return response()->stream($callback, 200, $headers);
         }
 
-        // PDF Export All
-        return view('admin.reports_pdf', [
-            'allReportsData' => $allReportsData,
-            'filename' => $filename,
-            'title' => 'Statutory & Operational Report Catalog',
-            'isAll' => true,
+        // Downloadable Bulk PDF Export (application/pdf)
+        $pdfBinary = app(SimplePdfGenerator::class)->generateCatalog($allReportsData, 'NFLRMS Statutory & Operational Report Catalog');
+
+        return response($pdfBinary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'.pdf"',
+            'Content-Length' => (string) strlen($pdfBinary),
         ]);
     }
 }

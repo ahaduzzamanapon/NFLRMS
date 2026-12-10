@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Workflow Config')
+@section('title', __('Workflow Config'))
 
 @section('content')
 <div class="w-full space-y-4">
@@ -7,12 +7,12 @@
     <!-- Header -->
     <div class="flex items-center justify-between">
         <div>
-            <h2 class="text-xl font-bold text-slate-900">Workflow Config</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Configure approval step chains for each application module.</p>
+            <h2 class="text-xl font-bold text-slate-900">{{ __('Workflow Config') }}</h2>
+            <p class="text-xs text-slate-500 mt-0.5">{{ __('Configure approval step chains for each application module.') }}</p>
         </div>
         <button onclick="document.getElementById('create-workflow-modal').classList.remove('hidden')"
                 class="px-4 py-2 bg-gov-green hover:bg-gov-light text-white font-bold text-xs rounded-lg flex items-center gap-1.5 shadow-sm transition-colors">
-            <i class="fa-solid fa-plus"></i> Create Workflow
+            <i class="fa-solid fa-plus"></i> {{ __('Create Workflow') }}
         </button>
     </div>
 

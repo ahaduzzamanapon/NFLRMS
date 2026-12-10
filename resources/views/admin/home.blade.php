@@ -176,22 +176,12 @@
                 </div>
             </div>
             <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/50 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-[11px]">
-                <div class="border-r border-slate-200/60 pr-2">
-                    <span class="text-slate-400 block text-[10px]">Highest Volume</span>
-                    <strong class="text-slate-800">Dhaka (4,850)</strong>
+                @foreach(array_slice($districtStats, 0, 4) as $idx => $dStat)
+                <div class="{{ !$loop->last ? 'border-r border-slate-200/60 pr-2' : '' }}">
+                    <span class="text-slate-400 block text-[10px]">{{ $idx === 0 ? __('Highest Volume') : ($idx === 1 ? __('Second Highest') : __('Rank #'.($idx + 1))) }}</span>
+                    <strong class="text-slate-800">{{ $dStat['name'] }} ({{ number_format($dStat['count']) }})</strong>
                 </div>
-                <div class="border-r border-slate-200/60 pr-2">
-                    <span class="text-slate-400 block text-[10px]">Second Highest</span>
-                    <strong class="text-slate-800">Chattogram (2,940)</strong>
-                </div>
-                <div class="border-r border-slate-200/60 pr-2">
-                    <span class="text-slate-400 block text-[10px]">Northern Zone</span>
-                    <strong class="text-slate-800">Rajshahi (1,820)</strong>
-                </div>
-                <div>
-                    <span class="text-slate-400 block text-[10px]">Southern Zone</span>
-                    <strong class="text-slate-800">Khulna (1,460)</strong>
-                </div>
+                @endforeach
             </div>
         </div>
 
@@ -215,8 +205,13 @@
                 </div>
             </div>
             <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between text-[11px]">
-                <span class="text-slate-500">Gulshan Thana accounts for <strong class="text-slate-800">8.3%</strong> of total national licenses</span>
-                <span class="text-gov-green font-bold flex items-center gap-1"><i class="fa-solid fa-shield text-[10px]"></i> High Density Security</span>
+                @php $topThana = $thanaStats[0] ?? null; @endphp
+                @if($topThana)
+                    <span class="text-slate-500">{{ $topThana['name'] }} ({{ $topThana['district'] }}) — <strong class="text-slate-800">{{ $topThana['count'] }} ({{ $topThana['percentage'] }}%)</strong></span>
+                @else
+                    <span class="text-slate-500">{{ __('No thana data recorded yet') }}</span>
+                @endif
+                <span class="text-gov-green font-bold flex items-center gap-1"><i class="fa-solid fa-shield text-[10px]"></i> {{ __('Live Registry Data') }}</span>
             </div>
         </div>
 

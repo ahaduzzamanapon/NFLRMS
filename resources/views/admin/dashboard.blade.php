@@ -20,6 +20,45 @@
     <div class="px-4 py-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-bold text-emerald-700"><i class="fa-solid fa-check mr-1"></i> {{ session('success') }}</div>
     @endif
 
+    <!-- Search & Filter Bar -->
+    <form method="GET" action="{{ route('admin.users') }}" class="bg-white rounded-xl border border-slate-200 shadow-sm p-3.5 flex flex-wrap items-end gap-3">
+        <div class="flex-1 min-w-[200px]">
+            <label for="filter-search" class="block text-[10px] font-semibold uppercase text-slate-500 mb-1">{{ __('Search Users') }}</label>
+            <input type="text" name="search" id="filter-search" value="{{ request('search') }}"
+                   placeholder="{{ __('Name, email, or phone...') }}"
+                   class="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 outline-none focus:ring-1 focus:ring-gov-green">
+        </div>
+        <div class="w-full sm:w-48">
+            <label for="filter-role" class="block text-[10px] font-semibold uppercase text-slate-500 mb-1">{{ __('Role') }}</label>
+            <select name="role" id="filter-role"
+                    class="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 outline-none focus:ring-1 focus:ring-gov-green bg-white">
+                <option value="">{{ __('All Roles') }}</option>
+                @foreach($roles as $roleValue => $roleLabel)
+                    <option value="{{ $roleValue }}" @selected(request('role') === $roleValue)>{{ __($roleLabel) }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="w-full sm:w-36">
+            <label for="filter-status" class="block text-[10px] font-semibold uppercase text-slate-500 mb-1">{{ __('Status') }}</label>
+            <select name="status" id="filter-status"
+                    class="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 outline-none focus:ring-1 focus:ring-gov-green bg-white">
+                <option value="">{{ __('All Status') }}</option>
+                <option value="active" @selected(request('status') === 'active')>{{ __('Active') }}</option>
+                <option value="inactive" @selected(request('status') === 'inactive')>{{ __('Inactive') }}</option>
+            </select>
+        </div>
+        <div class="flex items-center gap-2">
+            <button type="submit" class="px-4 py-2 bg-gov-green hover:bg-gov-light text-white text-xs font-bold rounded-lg transition-colors">
+                <i class="fa-solid fa-magnifying-glass mr-1"></i> {{ __('Filter') }}
+            </button>
+            @if(request()->hasAny(['search', 'role', 'status']))
+                <a href="{{ route('admin.users') }}" class="px-3 py-2 border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold rounded-lg transition-colors">
+                    {{ __('Reset') }}
+                </a>
+            @endif
+        </div>
+    </form>
+
     <!-- Users Table -->
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
         <table class="w-full text-left border-collapse min-w-[560px]">
@@ -60,7 +99,12 @@
                             </div>
                             <div>
                                 <div class="font-semibold text-slate-900">{{ $u->name }}</div>
-                                <div class="text-[10px] text-slate-400">{{ $u->email }}</div>
+                                <div class="text-[10px] text-slate-400">
+                                    {{ $u->email }}
+                                    @if($u->phone)
+                                        &bull; <span class="font-mono text-slate-500">{{ $u->phone }}</span>
+                                    @endif
+                                </div>
                             </div>
                         </div>
                     </td>
@@ -120,12 +164,12 @@
                           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
                 <span class="text-xs font-bold text-rose-700 leading-relaxed">
-                    Please fill in the highlighted required field(s) above before continuing.
+                    {{ __('Please fill in the highlighted required field(s) below before continuing.') }}
                 </span>
             </div>
 
             <div>
-<label class="text-[10px] font-semibold uppercase text-slate-900 tracking-widest block mb-1.5">Full Name</label>
+<label class="text-[10px] font-semibold uppercase text-slate-900 tracking-widest block mb-1.5">{{ __('Full Name') }}</label>
                 <input type="text" name="name" id="new_user_name" required minlength="2"
                        class="w-full px-3.5 py-2.5 text-xs rounded-lg border {{ $errors->has('name') ? 'border-rose-400' : 'border-slate-200' }} outline-none focus:ring-1 focus:ring-gov-green"
                        value="{{ old('name') }}">
@@ -133,12 +177,20 @@
                 @error('name')<span class="text-[11px] text-rose-500 font-semibold mt-0.5 block">{{ $message }}</span>@enderror
             </div>
             <div>
-<label class="text-[10px] font-semibold uppercase text-slate-900 tracking-widest block mb-1.5">Email Address</label>
+<label class="text-[10px] font-semibold uppercase text-slate-900 tracking-widest block mb-1.5">{{ __('Email Address') }}</label>
                 <input type="email" name="email" id="new_user_email" required
                        class="w-full px-3.5 py-2.5 text-xs rounded-lg border {{ $errors->has('email') ? 'border-rose-400' : 'border-slate-200' }} outline-none focus:ring-1 focus:ring-gov-green"
                        value="{{ old('email') }}">
                 <span class="text-[11px] text-rose-500 font-semibold mt-1 block js-error" data-for="email"></span>
                 @error('email')<span class="text-[11px] text-rose-500 font-semibold mt-0.5 block">{{ $message }}</span>@enderror
+            </div>
+            <div>
+<label class="text-[10px] font-semibold uppercase text-slate-900 tracking-widest block mb-1.5">{{ __('Mobile Phone (11 Digits)') }}</label>
+                <input type="text" name="phone" id="new_user_phone" maxlength="11" placeholder="01712345678"
+                       class="w-full px-3.5 py-2.5 text-xs rounded-lg border {{ $errors->has('phone') ? 'border-rose-400' : 'border-slate-200' }} outline-none focus:ring-1 focus:ring-gov-green"
+                       value="{{ old('phone') }}">
+                <span class="text-[11px] text-rose-500 font-semibold mt-1 block js-error" data-for="phone"></span>
+                @error('phone')<span class="text-[11px] text-rose-500 font-semibold mt-0.5 block">{{ $message }}</span>@enderror
             </div>
             <div>
 <label class="text-[10px] font-semibold uppercase text-slate-900 tracking-widest block mb-1.5">Password</label>
@@ -210,14 +262,35 @@ class="w-full py-2.5 bg-gov-green hover:bg-gov-light text-white font-bold text-x
             return true;
         }
 
+        const EN_NAME_PATTERN = /^[A-Za-z\s.\-'\/&]+$/;
+        const EN_LETTER_CHECK = /[A-Za-z]/;
+        const PHONE_PATTERN = /^01[3-9]\d{8}$/;
+
         function validateForm() {
             clearAllErrors();
             let valid = true;
 
-            valid = validateField(document.getElementById('new_user_name'), 'Full name must be at least 2 characters.') && valid;
-            valid = validateField(document.getElementById('new_user_email'), 'Enter a valid email address.') && valid;
-            valid = validateField(document.getElementById('new_user_password'), 'Password must be at least 8 characters.') && valid;
-            valid = validateField(document.getElementById('new_user_role'), 'Please select a role.') && valid;
+            const nameEl = document.getElementById('new_user_name');
+            const nameVal = (nameEl?.value || '').trim();
+            if (nameVal.length < 2) {
+                showError('name', '{{ __("Full name must be at least 2 characters.") }}');
+                valid = false;
+            } else if (!EN_NAME_PATTERN.test(nameVal) || !EN_LETTER_CHECK.test(nameVal)) {
+                showError('name', '{{ __("Full Name must contain only valid English letters.") }}');
+                valid = false;
+            }
+
+            valid = validateField(document.getElementById('new_user_email'), '{{ __("Enter a valid email address.") }}') && valid;
+
+            const phoneEl = document.getElementById('new_user_phone');
+            const phoneVal = (phoneEl?.value || '').trim();
+            if (phoneVal !== '' && !PHONE_PATTERN.test(phoneVal)) {
+                showError('phone', '{{ __("Mobile phone must be a valid 11-digit Bangladeshi number (e.g. 01712345678).") }}');
+                valid = false;
+            }
+
+            valid = validateField(document.getElementById('new_user_password'), '{{ __("Password must be at least 8 characters.") }}') && valid;
+            valid = validateField(document.getElementById('new_user_role'), '{{ __("Please select a role.") }}') && valid;
 
             return valid;
         }

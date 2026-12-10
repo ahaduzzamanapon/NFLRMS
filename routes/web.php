@@ -298,6 +298,7 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/admin/roles/{key}', [AdminController::class, 'updateRole'])->name('admin.roles.update');
         Route::delete('/admin/roles/{key}', [AdminController::class, 'destroyRole'])->name('admin.roles.destroy');
         Route::post('/admin/api-config', [AdminController::class, 'saveApiConfig'])->name('admin.api_config.save');
+        Route::post('/admin/api-config/test', [AdminController::class, 'testApiConnection'])->name('admin.api_config.test');
         Route::get('/admin/fee-config', [AdminController::class, 'feeConfig'])->name('admin.fee_config');
         Route::post('/admin/fee-config', [AdminController::class, 'saveFeeConfig'])->name('admin.fee_config.save');
         Route::get('/admin/acl', [AdminController::class, 'acl'])->name('admin.acl');

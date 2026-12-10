@@ -82,9 +82,16 @@ class WorkflowService
      */
     public function getCurrentStep(Application $application): ?WorkflowStep
     {
+        if (in_array($application->status, ['payment_pending', 'draft', 'returned', 'waiting_for_license_fee', 'approved', 'license_issued'], true)
+            || str_starts_with((string) $application->status, 'rejected')) {
+            return null;
+        }
+
+        $currentRole = $application->current_actor_role;
+
         if ($application->current_step_id) {
             $step = WorkflowStep::find($application->current_step_id);
-            if ($step) {
+            if ($step && (empty($currentRole) || in_array($currentRole, $step->getAllRoleKeys(), true))) {
                 return $step;
             }
         }
@@ -95,14 +102,22 @@ class WorkflowService
         }
 
         // Try to match current_actor_role to a step
-        $currentRole = $application->current_actor_role;
         $matchedStep = null;
 
         if ($currentRole) {
             $matchedStep = $workflow->activeSteps()
                 ->get()
                 ->first(function (WorkflowStep $s) use ($currentRole) {
-                    return in_array($currentRole, $s->getAllRoleKeys());
+                    return in_array($currentRole, $s->getAllRoleKeys(), true);
+                });
+        }
+
+        if (! $matchedStep && $application->status === 'pending_vetting') {
+            $vettingRoles = ['police_officer', 'special_branch', 'nsi_officer', 'dgfi_officer'];
+            $matchedStep = $workflow->activeSteps()
+                ->get()
+                ->first(function (WorkflowStep $s) use ($vettingRoles) {
+                    return count(array_intersect($vettingRoles, $s->getAllRoleKeys())) > 0;
                 });
         }
 
@@ -110,7 +125,7 @@ class WorkflowService
             $matchedStep = $workflow->activeSteps()->first();
         }
 
-        if ($matchedStep) {
+        if ($matchedStep && $application->current_step_id !== $matchedStep->id) {
             $application->update([
                 'workflow_type_id' => $workflow->id,
                 'current_step_id' => $matchedStep->id,

@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Fee & Fine Configuration')
+@section('title', __('Fee & Fine Configuration'))
 
 @section('content')
 @php
@@ -59,15 +59,20 @@
     <!-- Page Title -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h2 class="text-2xl font-bold font-serif text-slate-900">Fee & Fine Configuration</h2>
+            <h2 class="text-2xl font-bold font-serif text-slate-900">{{ __('Fee & Fine Configuration') }}</h2>
             <p class="text-xs text-slate-500 mt-1 font-medium">
-                Fees, fines, quotas & SLAs &bull; BRS §5.12 &bull; FR-ADM-02
+                {{ __('Fees, fines, quotas & SLAs · BRS §5.12 · FR-ADM-02') }}
             </p>
         </div>
         <button form="fee-form" type="submit"
                 class="px-4 py-2.5 bg-gov-green hover:bg-gov-light text-white font-bold text-xs rounded-xl transition-colors flex items-center gap-2 shadow-sm self-start sm:self-auto">
-            <i class="fa-solid fa-floppy-disk mr-1"></i> Save Configuration
+            <i class="fa-solid fa-floppy-disk mr-1"></i> {{ __('Save Configuration') }}
         </button>
+    </div>
+
+    <div id="fee-validation-alert" class="{{ $errors->any() ? '' : 'hidden' }} px-4 py-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-bold text-rose-700 flex items-center gap-2">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span id="fee-validation-alert-text">{{ $errors->first() ?: __('Fee, fine, and SLA values cannot be negative.') }}</span>
     </div>
 
     {{-- @if(session('success'))
@@ -122,7 +127,7 @@
                             <label class="text-[10px] font-bold uppercase text-slate-900 tracking-widest block mb-1.5">{{ $label }}</label>
                             <div class="relative">
                                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">৳</span>
-                                <input type="number" name="{{ $key }}" value="{{ $settings[$key] ?? '' }}"
+                                <input type="number" name="{{ $key }}" min="0" step="1" value="{{ old($key, $settings[$key] ?? '') }}"
                                        class="w-full pl-7 pr-3 py-2 text-xs font-semibold text-slate-900 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-gov-green/30 focus:border-gov-green bg-white transition-all">
                             </div>
                         </div>
@@ -145,7 +150,7 @@
                             <label class="text-[10px] font-bold uppercase text-slate-900 tracking-widest block mb-1.5">{{ $label }}</label>
                             <div class="relative">
                                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">৳</span>
-                                <input type="number" name="{{ $key }}" value="{{ $settings[$key] ?? '' }}"
+                                <input type="number" name="{{ $key }}" min="0" step="1" value="{{ old($key, $settings[$key] ?? '') }}"
                                        class="w-full pl-7 pr-3 py-2 text-xs font-semibold text-slate-900 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-gov-green/30 focus:border-gov-green bg-white transition-all">
                             </div>
                         </div>
@@ -180,7 +185,7 @@
                                     <label class="text-[10px] font-bold uppercase text-slate-900 tracking-widest block mb-1.5">{{ $fieldLabel }}</label>
                                     <div class="relative">
                                         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">৳</span>
-                                        <input type="number" name="{{ $fieldKey }}" value="{{ $settings[$fieldKey] ?? '' }}"
+                                        <input type="number" name="{{ $fieldKey }}" min="0" step="1" value="{{ old($fieldKey, $settings[$fieldKey] ?? '') }}"
                                                class="w-full pl-7 pr-3 py-2 text-xs font-semibold text-slate-900 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-gov-green/30 focus:border-gov-green bg-white transition-all">
                                     </div>
                                 </div>
@@ -206,7 +211,7 @@
                             <label class="text-[10px] font-bold uppercase text-slate-900 tracking-widest block mb-1.5">{{ $label }}</label>
                             <div class="relative">
                                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">৳</span>
-                                <input type="number" name="{{ $key }}" value="{{ $settings[$key] ?? '' }}"
+                                <input type="number" name="{{ $key }}" min="0" step="1" value="{{ old($key, $settings[$key] ?? '') }}"
                                        class="w-full pl-7 pr-3 py-2 text-xs font-semibold text-slate-900 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-gov-green/30 focus:border-gov-green bg-white transition-all">
                             </div>
                         </div>
@@ -293,7 +298,7 @@
                                 </div>
                             </div>
                             <div class="relative">
-                                <input type="number" name="{{ $key }}" value="{{ $settings[$key] ?? '' }}"
+                                <input type="number" name="{{ $key }}" min="0" step="1" value="{{ old($key, $settings[$key] ?? '') }}"
                                        class="w-full pl-3 pr-10 py-2 text-xs font-semibold text-slate-900 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-gov-green/30 focus:border-gov-green bg-white transition-all">
                                 <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">days</span>
                             </div>
@@ -443,11 +448,43 @@
         });
     }
 
-    // ===== RESTORE SAVED TAB ON PAGE LOAD =====
+    // ===== RESTORE SAVED TAB & VALIDATE NON-NEGATIVE NUMBERS =====
     document.addEventListener('DOMContentLoaded', function () {
         const savedTab = document.getElementById('active_tab')?.value || 'citizen';
-        // Switch to the saved tab (also persists to hidden input + updates button styles)
         switchConfigTab(savedTab);
+
+        const form = document.getElementById('fee-form');
+        const alertBox = document.getElementById('fee-validation-alert');
+        const alertText = document.getElementById('fee-validation-alert-text');
+
+        form?.addEventListener('submit', function (e) {
+            let hasInvalid = false;
+            let firstInvalid = null;
+
+            form.querySelectorAll('input[type="number"]').forEach(inp => {
+                inp.classList.remove('border-rose-500', 'ring-2', 'ring-rose-200');
+                const val = inp.value.trim();
+                if (val !== '' && (Number.isNaN(Number(val)) || Number(val) < 0)) {
+                    hasInvalid = true;
+                    inp.classList.add('border-rose-500', 'ring-2', 'ring-rose-200');
+                    if (!firstInvalid) firstInvalid = inp;
+                }
+            });
+
+            if (hasInvalid) {
+                e.preventDefault();
+                if (alertText) alertText.textContent = '{{ __("Fee, fine, and SLA values cannot be negative.") }}';
+                alertBox?.classList.remove('hidden');
+                const panel = firstInvalid?.closest('.config-panel');
+                if (panel && panel.id.startsWith('panel-')) {
+                    switchConfigTab(panel.id.replace('panel-', ''));
+                }
+                firstInvalid?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                firstInvalid?.focus();
+            } else {
+                alertBox?.classList.add('hidden');
+            }
+        });
     });
 </script>
 @endsection

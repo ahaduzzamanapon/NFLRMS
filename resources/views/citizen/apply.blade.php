@@ -6,10 +6,17 @@
 @php
     $isDealer = auth()->user()->hasRole(\App\Enums\Role::DealerApplicant) || auth()->user()->hasRole('dealer_applicant');
     $isBn = app()->getLocale() === 'bn';
+    $fees = $fees ?? \App\Models\Setting::getFees();
     $toBnDigits = function($number) {
         $bnDigits = ['০','১','২','৩','৪','৫','৬','৭','৮','৯'];
-        return str_replace(range(0, 9), $bnDigits, $number);
+        return str_replace(range(0, 9), $bnDigits, (string) $number);
     };
+    $formatMoney = function($amount) use ($isBn, $toBnDigits) {
+        $formatted = number_format((int) $amount);
+        return '৳'.($isBn ? $toBnDigits($formatted) : $formatted);
+    };
+    $initialStatutory = $isDealer ? ($fees['dealer_fee_class_a_new'] ?? 150000) : ($fees['fee_longgun_new'] ?? 40000);
+    $initialPlatform = $isDealer ? ($fees['dealer_platform_new'] ?? 2500) : ($fees['fee_platform_new'] ?? 850);
 @endphp
 <div class="w-full space-y-6">
 
@@ -78,7 +85,7 @@
     <div id="profile-incomplete-error" class="hidden p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg font-normal flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center space-x-2">
             <span><i class="fa-solid fa-triangle-exclamation"></i></span>
-            <span id="profile-incomplete-error-text">{{ __('Complete your profile first — the highlighted field(s) above are missing.') }}</span>
+            <span id="profile-incomplete-error-text">{{ __('Complete your profile first — the highlighted field(s) below are missing.') }}</span>
         </div>
         @if(!auth()->user()->isProfileComplete())
             <a href="{{ route('profile.edit') }}" class="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg transition-colors shrink-0 inline-flex items-center space-x-1.5">
@@ -127,10 +134,18 @@
                 <select name="bore" id="bore"
                         class="w-full px-3.5 py-2.5 text-xs rounded-lg border {{ $errors->has('bore') ? 'border-rose-400' : 'border-slate-200' }} bg-white focus:ring-1 focus:ring-gov-green focus:border-transparent outline-none">
                     <option value="12 Bore">{{ __('12 Bore (Shotgun)') }}</option>
-                    <option value=".32 Caliber">{{ __('.32 Caliber (Pistol/Revolver)') }}</option>
-                    <option value=".22 Bore">{{ __('.22 Bore (Rifle)') }}</option>
                 </select>
                 @error('bore')<span class="text-[11px] text-rose-500 font-semibold mt-0.5 block" data-error-step="1">{{ $message }}</span>@enderror
+            </div>
+
+            <div>
+                <label for="purpose" class="block text-[11px] font-semibold uppercase text-slate-900 mb-1.5">{{ __('Purpose of Firearm License') }} <span class="text-rose-500">*</span></label>
+                <textarea name="purpose" id="purpose" rows="2" required
+                          data-required-message="{{ __('Please specify the purpose of your firearm license application.') }}"
+                          placeholder="{{ __('e.g. Self-defense, protection of life and property, business security, or sports shooting') }}"
+                          class="w-full px-3.5 py-2.5 text-xs rounded-lg border {{ $errors->has('purpose') ? 'border-rose-400' : 'border-slate-200' }} bg-white focus:ring-1 focus:ring-gov-green focus:border-transparent outline-none">{{ old('purpose') }}</textarea>
+                <span class="text-[11px] text-rose-500 font-semibold mt-0.5 block js-error" data-for="purpose"></span>
+                @error('purpose')<span class="text-[11px] text-rose-500 font-semibold mt-0.5 block" data-error-step="1">{{ $message }}</span>@enderror
             </div>
 
             <div>
@@ -187,17 +202,17 @@
                 <div class="flex justify-between items-center text-xs">
                     <span class="text-slate-500 font-semibold">{{ __('Statutory license fee') }}</span>
                     <span class="font-semibold text-slate-800" id="fee-statutory">
-                        @if($isDealer) ৳{{ $isBn ? '১,০০,০০০' : '1,00,000' }} @else ৳{{ $isBn ? '৪০,০০০' : '40,000' }} @endif
+                        {{ $formatMoney($initialStatutory) }}
                     </span>
                 </div>
                 <div class="flex justify-between items-center text-xs">
                     <span class="text-slate-500 font-semibold">{{ __('Platform service charge') }}</span>
-                    <span class="font-semibold text-slate-800" id="fee-platform">৳{{ $isBn ? '৮৫০' : '850' }}</span>
+                    <span class="font-semibold text-slate-800" id="fee-platform">{{ $formatMoney($initialPlatform) }}</span>
                 </div>
                 <div class="flex justify-between items-center text-xs border-t border-slate-200 pt-2 mt-1">
                     <span class="text-slate-800 font-semibold">{{ __('Total payable on approval') }}</span>
                     <span class="font-bold text-gov-green" id="fee-total">
-                        @if($isDealer) ৳{{ $isBn ? '১,০০,৮৫০' : '1,00,850' }} @else ৳{{ $isBn ? '৪০,৮৫০' : '40,850' }} @endif
+                        {{ $formatMoney($initialStatutory + $initialPlatform) }}
                     </span>
                 </div>
             </div>
@@ -423,7 +438,7 @@
             <div class="space-y-3 pt-2">
                 <div>
                     <label class="flex items-start space-x-2.5 p-3 rounded-lg border {{ $errors->has('declare_no_duty_free_import') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-100' }} hover:bg-slate-50 cursor-pointer js-error-wrapper" data-wrapper-for="declare_no_duty_free_import">
-                        <input type="checkbox" name="declare_no_duty_free_import" id="declare_no_duty_free_import" value="1" required checked
+                        <input type="checkbox" name="declare_no_duty_free_import" id="declare_no_duty_free_import" value="1" required {{ old('declare_no_duty_free_import') ? 'checked' : '' }}
                                data-required-message="{{ __('You must confirm this to continue.') }}" class="rounded text-gov-green focus:ring-0 mt-0.5">
                         <span class="text-xs text-slate-600 font-semibold leading-normal">{{ __('I confirm no prior duty-free weapon import') }}</span>
                     </label>
@@ -432,7 +447,7 @@
                 </div>
                 <div>
                     <label class="flex items-start space-x-2.5 p-3 rounded-lg border {{ $errors->has('declare_no_cancellation_history') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-100' }} hover:bg-slate-50 cursor-pointer js-error-wrapper" data-wrapper-for="declare_no_cancellation_history">
-                        <input type="checkbox" name="declare_no_cancellation_history" id="declare_no_cancellation_history" value="1" required checked
+                        <input type="checkbox" name="declare_no_cancellation_history" id="declare_no_cancellation_history" value="1" required {{ old('declare_no_cancellation_history') ? 'checked' : '' }}
                                data-required-message="{{ __('You must confirm this to continue.') }}" class="rounded text-gov-green focus:ring-0 mt-0.5">
                         <span class="text-xs text-slate-600 font-semibold leading-normal">{{ __('I have no prior license cancellation history') }}</span>
                     </label>
@@ -441,7 +456,7 @@
                 </div>
                 <div>
                     <label class="flex items-start space-x-2.5 p-3 rounded-lg border {{ $errors->has('declare_no_other_license') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-100' }} hover:bg-slate-50 cursor-pointer js-error-wrapper" data-wrapper-for="declare_no_other_license">
-                        <input type="checkbox" name="declare_no_other_license" id="declare_no_other_license" value="1" required checked
+                        <input type="checkbox" name="declare_no_other_license" id="declare_no_other_license" value="1" required {{ old('declare_no_other_license') ? 'checked' : '' }}
                                data-required-message="{{ __('You must confirm this to continue.') }}" class="rounded text-gov-green focus:ring-0 mt-0.5">
                         <span class="text-xs text-slate-600 font-semibold leading-normal">{{ __('I hold no other firearm license (notarized affidavit uploaded)') }}</span>
                     </label>
@@ -450,7 +465,7 @@
                 </div>
                 <div>
                     <label class="flex items-start space-x-2.5 p-3 rounded-lg border {{ $errors->has('declare_no_criminal_history') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-100' }} hover:bg-slate-50 cursor-pointer js-error-wrapper" data-wrapper-for="declare_no_criminal_history">
-                        <input type="checkbox" name="declare_no_criminal_history" id="declare_no_criminal_history" value="1" required checked
+                        <input type="checkbox" name="declare_no_criminal_history" id="declare_no_criminal_history" value="1" required {{ old('declare_no_criminal_history') ? 'checked' : '' }}
                                data-required-message="{{ __('You must confirm this to continue.') }}" class="rounded text-gov-green focus:ring-0 mt-0.5">
                         <span class="text-xs text-slate-600 font-semibold leading-normal">{{ __('I have no criminal case history') }}</span>
                     </label>
@@ -478,21 +493,21 @@
                         'nationality_cert' => __('Nationality certificate'),
                         'photo' => __('Recent passport-size photograph')
                     ];
-                    $requiredDocs = ['nid_copy', 'tin_certificate'];
+                    $requiredDocs = ['nid_copy', 'tin_certificate', 'affidavit'];
                 @endphp
                 @foreach($docs as $key => $label)
                     <div class="py-2.5 px-2 -mx-2 rounded-lg border {{ $errors->has($key) ? '!border-rose-400 !border-b bg-rose-50/40' : 'border-transparent' }} js-error-wrapper" data-wrapper-for="{{ $key }}">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div class="flex items-center space-x-2">
                                 <span><i class="fa-solid fa-file-lines text-slate-400"></i></span>
-                                <span class="font-semibold text-slate-800">{!! $label !!}</span>
+                                <span class="font-semibold text-slate-800" data-doc-label="{{ $key }}">{!! $label !!}</span>
                                 @if(in_array($key, $requiredDocs))
                                     <span class="text-rose-500 font-bold" title="{{ __('Required') }}">*</span>
                                 @endif
                             </div>
                             <div class="flex items-center space-x-3 text-[11px] self-end sm:self-auto">
                                 <span id="status-{{ $key }}" class="text-amber-600 font-semibold"><i class="fa-solid fa-triangle-exclamation mr-1"></i> {{ __('Not uploaded') }}</span>
-                                <input type="file" name="{{ $key }}" id="file-{{ $key }}" class="hidden" {{ in_array($key, $requiredDocs) ? 'required' : '' }}
+                                <input type="file" name="{{ $key }}" id="file-{{ $key }}" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="hidden" {{ in_array($key, $requiredDocs) ? 'required' : '' }}
                                        data-required-message="{{ __('This document is required.') }}" onchange="handleFileSelected('{{ $key }}')">
                                 <button type="button" onclick="triggerUpload('{{ $key }}')" id="btn-{{ $key }}" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold border border-slate-200/50 transition-colors {{ $errors->has($key) ? 'ring-2 ring-rose-400' : '' }}">{{ __('Upload') }}</button>
                             </div>
@@ -511,32 +526,53 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <!-- Service card -->
-                    <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                        <span class="text-[9px] font-semibold uppercase text-slate-400 block mb-1">{{ __('Service') }}</span>
+                    <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                        <span class="text-[9px] font-semibold uppercase text-slate-400 block">{{ __('Service') }}</span>
                         <div class="font-semibold text-slate-900 leading-tight" id="review-service">{{ __('New License — Long Gun') }}</div>
-                        <div class="text-[11px] text-slate-500 font-semibold mt-1" id="review-weapon">{{ __('Shotgun') }}</div>
+                        <div class="text-[11px] text-slate-600 font-semibold" id="review-weapon">{{ __('Shotgun') }}</div>
+                        <div class="text-[11px] text-slate-500" id="review-bore">—</div>
+                        <div class="text-[11px] text-slate-500" id="review-purpose">—</div>
                     </div>
                     <!-- Applicant card (populated dynamically from form inputs) -->
-                    <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                        <span class="text-[9px] font-semibold uppercase text-slate-400 block mb-1">{{ __('Applicant') }}</span>
+                    <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                        <span class="text-[9px] font-semibold uppercase text-slate-400 block">{{ __('Applicant') }}</span>
                         <div class="font-semibold text-slate-900 leading-tight" id="review-name">—</div>
-                        <div class="text-[11px] text-slate-500 font-semibold mt-1" id="review-nid">—</div>
+                        <div class="text-[11px] text-slate-500 font-semibold" id="review-nid">—</div>
+                        <div class="text-[11px] text-slate-500" id="review-contact">{{ auth()->user()->phone ?? '—' }} &bull; {{ auth()->user()->email }}</div>
                     </div>
-                    <!-- Address card (populated dynamically) -->
-                    <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                        <span class="text-[9px] font-semibold uppercase text-slate-400 block mb-1">{{ __('Address') }}</span>
-                        <div class="font-semibold text-slate-900 leading-tight" id="review-address">—</div>
-                        <div class="text-[11px] text-slate-500 font-semibold mt-1" id="review-district">—</div>
+                    <!-- Address card (clearly separated Present, Permanent, and Jurisdiction) -->
+                    <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5">
+                        <span class="text-[9px] font-semibold uppercase text-slate-400 block">{{ __('Address') }}</span>
+                        <div>
+                            <span class="text-[10px] font-semibold text-slate-400 block">{{ __('Present Address') }}</span>
+                            <div class="font-semibold text-slate-900 leading-tight" id="review-present-address">—</div>
+                        </div>
+                        <div>
+                            <span class="text-[10px] font-semibold text-slate-400 block">{{ __('Permanent Address') }}</span>
+                            <div class="font-semibold text-slate-700 leading-tight" id="review-permanent-address">—</div>
+                        </div>
+                        <div>
+                            <span class="text-[10px] font-semibold text-slate-400 block">{{ __('Jurisdiction (District / Upazila)') }}</span>
+                            <div class="text-[11px] text-slate-600 font-semibold" id="review-district">—</div>
+                        </div>
                     </div>
                     <!-- Fee card -->
-                    <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                        <span class="text-[9px] font-semibold uppercase text-slate-400 block mb-1">{{ __('Fee Amount') }}</span>
-                        <div class="font-bold text-gov-green text-sm mt-1" id="review-fee">৳{{ $isBn ? '৪০,৮৫০' : '40,850' }}</div>
+                    <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                        <span class="text-[9px] font-semibold uppercase text-slate-400 block">{{ __('Fee Amount') }}</span>
+                        <div class="font-bold text-gov-green text-sm" id="review-fee">{{ $formatMoney($initialStatutory + $initialPlatform) }}</div>
+                        <div class="text-[11px] text-slate-500" id="review-fee-breakdown"></div>
                     </div>
                     <!-- Sourcing Dealer card -->
                     <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg sm:col-span-2">
                         <span class="text-[9px] font-semibold uppercase text-slate-900 block mb-1">{{ __('Licensed Arms Dealer / Sourcing Store') }}</span>
                         <div class="font-semibold text-emerald-800 leading-tight" id="review-dealer">M/S Metropolitan Arms Store</div>
+                    </div>
+                    <!-- Uploaded Documents Summary Card -->
+                    <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg sm:col-span-2 space-y-1.5">
+                        <span class="text-[9px] font-semibold uppercase text-slate-900 block">{{ __('Uploaded Documents') }}</span>
+                        <ul id="review-documents-list" class="text-[11px] text-slate-600 space-y-1">
+                            <li class="text-slate-400">—</li>
+                        </ul>
                     </div>
                 </div>
 
@@ -582,24 +618,57 @@
     const isBn = {{ $isBn ? 'true' : 'false' }};
     const bnDigits = {'0':'০','1':'১','2':'২','3':'৩','4':'৪','5':'৫','6':'৬','7':'৭','8':'৮','9':'৯'};
 
+    const feeConfig = @json($fees);
+    const isDealerForm = {{ $isDealer ? 'true' : 'false' }};
+    const ALLOWED_DOC_EXTS = ['pdf', 'jpg', 'jpeg', 'png'];
+    const ALLOWED_DOC_MIMES = ['application/pdf', 'image/jpeg', 'image/png'];
+    const MAX_DOC_BYTES = 5 * 1024 * 1024;
+
     const i18n = {
         loading: "{{ __('Loading...') }}",
         selectDistrictFirst: "{{ __('Select District First') }}",
         selectUpazila: "{{ __('Select Upazila / Thana') }}",
         errorLoadingUpazilas: "{{ __('Error loading upazilas') }}",
         fieldRequired: "{{ __('This field is required.') }}",
-        profileIncompleteMsg: "{{ __('Complete your profile first — the highlighted field(s) above are missing.') }}",
-        fillHighlightedMsg: "{{ __('Please fill in the highlighted required field(s) above before continuing.') }}",
+        profileIncompleteMsg: "{{ __('Complete your profile first — the highlighted field(s) below are missing.') }}",
+        fillHighlightedMsg: "{{ __('Please fill in the highlighted required field(s) below before continuing.') }}",
+        invalidFileType: "{{ __('Unsupported file type. Only PDF, JPG, and PNG files are allowed.') }}",
+        fileTooLarge: "{{ __('File exceeds the 5MB maximum size limit.') }}",
+        invalidFile: "{{ __('Invalid file') }}",
         uploaded: "{{ __('Uploaded') }}",
         notUploaded: "{{ __('Not uploaded') }}",
+        noDocsUploaded: "{{ __('No documents uploaded yet.') }}",
         replace: "{{ __('Replace') }}",
         upload: "{{ __('Upload') }}",
+        boreLabel: "{{ __('Bore / Caliber') }}",
+        purposeLabel: "{{ __('Purpose') }}",
+        statutoryLabel: "{{ __('Statutory') }}",
+        platformLabel: "{{ __('Platform') }}",
         serviceLong: "{{ __('New License — Long Gun') }}",
         serviceHandgun: "{{ __('New License — Handgun') }}",
         weaponPistol: "{{ __('Pistol') }}",
         weaponRevolver: "{{ __('Revolver') }}",
         weaponShotgun: "{{ __('Shotgun') }}",
         weaponRifle: "{{ __('Rifle') }}"
+    };
+
+    const BORE_OPTIONS_BY_WEAPON = {
+        'Pistol': [
+            { value: '.32 Caliber', label: "{{ __('.32 Caliber (Pistol)') }}" },
+            { value: '.22 Caliber', label: "{{ __('.22 Caliber (Pistol)') }}" },
+            { value: '9mm', label: "{{ __('9mm (Pistol)') }}" }
+        ],
+        'Revolver': [
+            { value: '.32 Caliber', label: "{{ __('.32 Caliber (Revolver)') }}" },
+            { value: '.38 Caliber', label: "{{ __('.38 Caliber (Revolver)') }}" }
+        ],
+        'Shotgun': [
+            { value: '12 Bore', label: "{{ __('12 Bore (Shotgun)') }}" }
+        ],
+        'Rifle': [
+            { value: '.22 Bore', label: "{{ __('.22 Bore (Rifle)') }}" },
+            { value: '.30-06 Bore', label: "{{ __('.30-06 Bore (Rifle)') }}" }
+        ]
     };
 
     function formatBDT(amount) {
@@ -634,14 +703,18 @@
         }
 
         const boreSelect = document.getElementById('bore');
-        if (boreSelect) {
-            if (weapon === 'Pistol' || weapon === 'Revolver') {
-                boreSelect.value = '.32 Caliber';
-            } else if (weapon === 'Shotgun') {
-                boreSelect.value = '12 Bore';
-            } else if (weapon === 'Rifle') {
-                boreSelect.value = '.22 Bore';
-            }
+        if (boreSelect && !isDealerForm && BORE_OPTIONS_BY_WEAPON[weapon]) {
+            const currentVal = boreSelect.value;
+            const opts = BORE_OPTIONS_BY_WEAPON[weapon];
+            boreSelect.innerHTML = '';
+            opts.forEach(opt => {
+                const optionEl = document.createElement('option');
+                optionEl.value = opt.value;
+                optionEl.textContent = opt.label;
+                boreSelect.appendChild(optionEl);
+            });
+            const hasMatch = opts.some(o => o.value === currentVal);
+            boreSelect.value = hasMatch ? currentVal : opts[0].value;
         }
 
         recalculateFees();
@@ -666,11 +739,26 @@
         const serviceType = document.getElementById('service_type').value;
         const weapon = document.getElementById('weapon_type').value;
 
-        const statutory = (serviceType === 'handgun') ? 60000 : 40000;
-        const platform = 850;
+        let statutory = Number(feeConfig.fee_longgun_new ?? 40000);
+        let platform = Number(feeConfig.fee_platform_new ?? 850);
+
+        if (isDealerForm) {
+            platform = Number(feeConfig.dealer_platform_new ?? 2500);
+            if (serviceType === 'dealer_class_b') {
+                statutory = Number(feeConfig.dealer_fee_class_b_new ?? 200000);
+            } else if (serviceType === 'dealer_class_c') {
+                statutory = Number(feeConfig.dealer_fee_class_c_new ?? 250000);
+            } else {
+                statutory = Number(feeConfig.dealer_fee_class_a_new ?? 150000);
+            }
+        } else if (serviceType === 'handgun') {
+            statutory = Number(feeConfig.fee_pistol_new ?? 60000);
+        }
+
         const total = statutory + platform;
 
         document.getElementById('fee-statutory').innerText = formatBDT(statutory);
+        document.getElementById('fee-platform').innerText = formatBDT(platform);
         document.getElementById('fee-total').innerText = formatBDT(total);
 
         document.getElementById('review-service').innerText = serviceType === 'handgun' ? i18n.serviceHandgun : i18n.serviceLong;
@@ -681,7 +769,21 @@
             'Rifle': i18n.weaponRifle
         };
         document.getElementById('review-weapon').innerText = weaponMap[weapon] || weapon;
+
+        const boreSelect = document.getElementById('bore');
+        const boreText = boreSelect && boreSelect.options[boreSelect.selectedIndex] ? boreSelect.options[boreSelect.selectedIndex].text : (boreSelect?.value || '—');
+        const reviewBore = document.getElementById('review-bore');
+        if (reviewBore) reviewBore.innerText = `${i18n.boreLabel}: ${boreText}`;
+
+        const purposeVal = document.getElementById('purpose')?.value?.trim() || '—';
+        const reviewPurpose = document.getElementById('review-purpose');
+        if (reviewPurpose) reviewPurpose.innerText = `${i18n.purposeLabel}: ${purposeVal}`;
+
         document.getElementById('review-fee').innerText = formatBDT(total);
+        const breakdownEl = document.getElementById('review-fee-breakdown');
+        if (breakdownEl) {
+            breakdownEl.innerText = `${i18n.statutoryLabel}: ${formatBDT(statutory)} + ${i18n.platformLabel}: ${formatBDT(platform)}`;
+        }
         document.getElementById('review-dealer').innerText = document.getElementById('dealer_name')?.value || 'M/S Metropolitan Arms Store';
     }
 
@@ -739,8 +841,40 @@
 
             const distSelect = document.getElementById('district_id');
             const selectedDistText = distSelect.options[distSelect.selectedIndex] ? distSelect.options[distSelect.selectedIndex].text : '';
-            document.getElementById('review-address').innerText = document.getElementById('present_address').value;
-            document.getElementById('review-district').innerText = isBn ? `${selectedDistText} জেলা` : `${selectedDistText} District`;
+            const upazilaSelect = document.getElementById('upazila_id');
+            const selectedUpazilaText = (upazilaSelect && upazilaSelect.value && upazilaSelect.options[upazilaSelect.selectedIndex])
+                ? upazilaSelect.options[upazilaSelect.selectedIndex].text
+                : '';
+
+            const presentEl = document.getElementById('review-present-address');
+            if (presentEl) presentEl.innerText = document.getElementById('present_address')?.value || '—';
+
+            const permEl = document.getElementById('review-permanent-address');
+            if (permEl) permEl.innerText = document.getElementById('permanent_address')?.value || '—';
+
+            const jurisdictionText = selectedUpazilaText
+                ? (isBn ? `${selectedUpazilaText}, ${selectedDistText} জেলা` : `${selectedUpazilaText}, ${selectedDistText} District`)
+                : (isBn ? `${selectedDistText} জেলা` : `${selectedDistText} District`);
+            document.getElementById('review-district').innerText = jurisdictionText;
+
+            const docsListEl = document.getElementById('review-documents-list');
+            if (docsListEl) {
+                const uploadedItems = [];
+                document.querySelectorAll('#panel-5 input[type="file"]').forEach(input => {
+                    if (input.files && input.files.length > 0) {
+                        const labelEl = document.querySelector(`[data-doc-label="${input.name}"]`);
+                        const labelText = labelEl ? labelEl.textContent.trim() : input.name;
+                        uploadedItems.push({ label: labelText, file: input.files[0].name });
+                    }
+                });
+                if (uploadedItems.length === 0) {
+                    docsListEl.innerHTML = `<li class="text-slate-400">${i18n.noDocsUploaded}</li>`;
+                } else {
+                    docsListEl.innerHTML = uploadedItems
+                        .map(item => `<li class="flex items-center justify-between gap-2"><span class="font-semibold text-slate-700"><i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i>${item.label}</span><span class="text-slate-500 font-mono truncate">${item.file}</span></li>`)
+                        .join('');
+                }
+            }
 
             recalculateFees();
         } else {
@@ -980,6 +1114,20 @@
         document.getElementById(`file-${key}`).click();
     }
 
+    function validateDocumentFile(file) {
+        if (!file) return null;
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        const validExt = ALLOWED_DOC_EXTS.includes(ext);
+        const validMime = !file.type || ALLOWED_DOC_MIMES.includes(file.type.toLowerCase());
+        if (!validExt || !validMime) {
+            return i18n.invalidFileType;
+        }
+        if (file.size > MAX_DOC_BYTES) {
+            return i18n.fileTooLarge;
+        }
+        return null;
+    }
+
     function handleFileSelected(key) {
         const fileInput = document.getElementById(`file-${key}`);
         const statusSpan = document.getElementById(`status-${key}`);
@@ -988,7 +1136,25 @@
         const errorSpan = document.querySelector(`.js-error[data-for="${key}"]`);
 
         if (fileInput.files && fileInput.files.length > 0) {
-            const fileName = fileInput.files[0].name;
+            const file = fileInput.files[0];
+            const validationError = validateDocumentFile(file);
+
+            if (validationError) {
+                fileInput.value = '';
+                statusSpan.className = 'text-rose-600 font-semibold';
+                statusSpan.innerHTML = `<i class="fa-solid fa-circle-xmark mr-1"></i> ${i18n.invalidFile}`;
+                btn.innerText = i18n.upload;
+                btn.classList.add('ring-2', 'ring-rose-400');
+                fileInput.classList.add('border-rose-400');
+                if (errorSpan) errorSpan.textContent = validationError;
+                if (wrapper) {
+                    wrapper.classList.remove('border-transparent');
+                    wrapper.classList.add('!border-rose-400', '!border-b', 'bg-rose-50/40');
+                }
+                return;
+            }
+
+            const fileName = file.name;
             statusSpan.className = 'text-emerald-600 font-semibold';
             statusSpan.innerHTML = `<i class="fa-solid fa-check mr-1"></i> ${i18n.uploaded} (${fileName})`;
             btn.innerText = i18n.replace;

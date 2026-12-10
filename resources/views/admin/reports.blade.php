@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Reports & Analytics')
+@section('title', __('Reports & Analytics'))
 
 @section('content')
 <div class="max-w-full space-y-6">
@@ -7,15 +7,15 @@
     <!-- Top Header & Export All -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h2 class="text-2xl font-bold font-serif text-slate-900">Reports & Analytics</h2>
-            <p class="text-xs text-slate-500 mt-1">10 statutory &amp; operational reports &bull; exportable to Excel and PDF (BRS §9.2)</p>
+            <h2 class="text-2xl font-bold font-serif text-slate-900">{{ __('Reports & Analytics') }}</h2>
+            <p class="text-xs text-slate-500 mt-1">{{ __('10 statutory & operational reports · exportable to Excel and PDF (BRS §9.2)') }}</p>
         </div>
         <div class="flex items-center space-x-2 self-start sm:self-auto">
             <a href="{{ route('admin.reports.export_all', 'excel') }}" class="px-3.5 py-2 bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs rounded-lg flex items-center space-x-1.5 shadow-sm transition-colors">
-                <i class="fa-solid fa-file-excel"></i><span>Export All (Excel)</span>
+                <i class="fa-solid fa-file-excel"></i><span>{{ __('Export All (Excel)') }}</span>
             </a>
-            <a href="{{ route('admin.reports.export_all', 'pdf') }}" target="_blank" class="px-3.5 py-2 bg-gov-green hover:bg-gov-light text-white font-bold text-xs rounded-lg flex items-center space-x-1.5 shadow-sm transition-colors">
-                <i class="fa-solid fa-file-pdf"></i><span>Export All (PDF)</span>
+            <a href="{{ route('admin.reports.export_all', 'pdf') }}" class="px-3.5 py-2 bg-gov-green hover:bg-gov-light text-white font-bold text-xs rounded-lg flex items-center space-x-1.5 shadow-sm transition-colors">
+                <i class="fa-solid fa-file-pdf"></i><span>{{ __('Export All (PDF)') }}</span>
             </a>
         </div>
     </div>

@@ -50,7 +50,7 @@
         <!-- Validation Summary Alert -->
         <div id="formValidationAlert" class="{{ $errors->any() ? '' : 'hidden' }} p-4 bg-red-50 border border-red-200 text-red-800 text-xs rounded-xl font-normal space-y-1">
             <span class="block text-sm font-bold font-serif">
-                <i class="fa-solid fa-triangle-exclamation"></i> {{ __('Please fill in the highlighted required field(s) above before continuing.') }}
+                <i class="fa-solid fa-triangle-exclamation"></i> {{ __('Please fill in the highlighted required field(s) below before continuing.') }}
             </span>
         </div>
 
@@ -131,7 +131,7 @@
         </div>
 
         <div class="flex flex-wrap gap-3 justify-end">
-            <a href="{{ route('citizen.dashboard') }}"
+            <a href="{{ route('dealer.dashboard') }}"
                class="px-5 py-2.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">
                 {{ __('Cancel') }}
             </a>

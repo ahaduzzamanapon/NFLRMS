@@ -139,17 +139,10 @@ class Application extends Model
             return __('Application Rejected');
         }
 
-        // Active workflow step
-        $step = $this->currentStep;
-        if (! $step && $this->current_step_id) {
-            $step = WorkflowStep::find($this->current_step_id);
-        }
-
-        if (! $step) {
-            /** @var WorkflowService $wfService */
-            $wfService = app(WorkflowService::class);
-            $step = $wfService->getCurrentStep($this);
-        }
+        // Active workflow step (always resolve via WorkflowService to avoid stale current_step_id)
+        /** @var WorkflowService $wfService */
+        $wfService = app(WorkflowService::class);
+        $step = $wfService->getCurrentStep($this);
 
         if ($step) {
             $isBn = app()->getLocale() === 'bn';

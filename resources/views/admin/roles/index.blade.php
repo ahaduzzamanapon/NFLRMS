@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Role Management')
+@section('title', __('Role Management'))
 
 @section('content')
 <div class="w-full space-y-5">
@@ -7,12 +7,12 @@
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h2 class="text-2xl font-bold font-serif text-slate-900">Role Management</h2>
-            <p class="text-xs text-slate-500 mt-1">Manage system and custom roles — system roles are read-only (FR-ADM-02)</p>
+            <h2 class="text-2xl font-bold font-serif text-slate-900">{{ __('Role Management') }}</h2>
+            <p class="text-xs text-slate-500 mt-1">{{ __('Manage system and custom roles — system roles are read-only (FR-ADM-02)') }}</p>
         </div>
         <button onclick="document.getElementById('add-role-modal').classList.remove('hidden')"
                 class="px-4 py-2 bg-gov-green hover:bg-gov-light text-white font-bold text-xs rounded-lg flex items-center space-x-1.5 shadow-sm transition-colors self-start sm:self-auto">
-            <span><i class="fa-solid fa-plus"></i></span><span>Add Role</span>
+            <span><i class="fa-solid fa-plus"></i></span><span>{{ __('Add Role') }}</span>
         </button>
     </div>
 

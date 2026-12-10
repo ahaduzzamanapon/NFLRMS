@@ -7,10 +7,10 @@
     $status = $application->status;
     $isRejected = str_contains($status, 'rejected');
 
-    // Application tracker pipeline dynamically driven by workflow
+    // Application tracker pipeline dynamically driven by workflow & real status
     $wfService = app(\App\Services\WorkflowService::class);
     $workflow = $application->workflowType ?: $wfService->resolveWorkflowType($application);
-    $currentStep = $application->currentStep ?: $wfService->getCurrentStep($application);
+    $currentStep = $wfService->getCurrentStep($application);
 
     $pipeline = [];
     $currentStepIndex = 0;
@@ -19,25 +19,61 @@
         $workflowSteps = $workflow->activeSteps;
         $activeStepId = $currentStep?->id;
 
+        // Step 0: Service Fee Payment / Submission
+        $pipeline['payment'] = [
+            'label' => __('Service Fee'),
+            'icon' => 'fa-solid fa-credit-card',
+        ];
+
+        $matchedStepIndex = null;
+        $rejectedRole = $isRejected ? str_replace('rejected_', '', $status) : null;
+
         foreach ($workflowSteps as $idx => $ws) {
-            $pipeline[$ws->id] = [
+            $pipelineIdx = $idx + 1;
+            $pipeline['step_'.$ws->id] = [
                 'label' => __($ws->step_name),
                 'icon' => $ws->isMultiRole() ? 'fa-solid fa-users' : 'fa-solid fa-user-check',
             ];
+
             if ($activeStepId && $ws->id === $activeStepId) {
-                $currentStepIndex = $idx;
+                $matchedStepIndex = $pipelineIdx;
+            } elseif ($isRejected && $rejectedRole && in_array($rejectedRole, $ws->getAllRoleKeys(), true)) {
+                $matchedStepIndex = $pipelineIdx;
             }
         }
 
-        if (in_array($status, ['waiting_for_license_fee', 'approved', 'license_issued'])) {
-            $pipeline['issued'] = [
-                'label' => in_array($status, ['approved', 'waiting_for_license_fee']) ? __('Approved') : __('License Issued'),
-                'icon' => 'fa-solid fa-certificate',
-            ];
-            $currentStepIndex = count($workflowSteps);
+        // Final payment & issuance milestones
+        $licenseFeeIdx = count($workflowSteps) + 1;
+        $pipeline['license_fee'] = [
+            'label' => __('License Fee'),
+            'icon' => 'fa-solid fa-money-check-dollar',
+        ];
+
+        $issuedIdx = count($workflowSteps) + 2;
+        $pipeline['issued'] = [
+            'label' => __('License Issued'),
+            'icon' => 'fa-solid fa-certificate',
+        ];
+
+        if ($status === 'payment_pending' || $status === 'draft') {
+            $currentStepIndex = 0;
+        } elseif ($status === 'returned') {
+            $currentStepIndex = 0;
+        } elseif ($status === 'waiting_for_license_fee') {
+            $currentStepIndex = $licenseFeeIdx;
+        } elseif ($status === 'approved') {
+            $currentStepIndex = $issuedIdx;
+        } elseif ($status === 'license_issued') {
+            // All milestones completed (green checkmarks across entire pipeline)
+            $currentStepIndex = count($pipeline);
+        } elseif ($matchedStepIndex !== null) {
+            $currentStepIndex = $matchedStepIndex;
+        } else {
+            $currentStepIndex = 1;
         }
     } else {
         $pipeline = [
+            'payment_pending' => ['label' => __('Service Fee'), 'icon' => 'fa-solid fa-credit-card'],
             'submitted' => ['label' => __('Submitted'), 'icon' => 'fa-solid fa-file-lines'],
             'received' => ['label' => __('Received'), 'icon' => 'fa-solid fa-inbox'],
             'pending_vetting' => ['label' => __('Vetting'), 'icon' => 'fa-solid fa-shield-halved'],
@@ -47,22 +83,24 @@
         ];
 
         $statusMap = [
-            'submitted' => 0,
-            'received' => 1,
-            'pending_vetting' => 2,
-            'vetted_cleared' => 2,
-            'vetted_flagged' => 2,
-            'recommended' => 3,
-            'referred_moha' => 3,
-            'moha_processing' => 3,
-            'pending_screening' => 3,
-            'screened' => 3,
-            'waiting_for_license_fee' => 4,
-            'approved' => 4,
-            'license_issued' => 5,
             'payment_pending' => 0,
+            'draft' => 0,
+            'returned' => 0,
+            'submitted' => 1,
+            'received' => 2,
+            'pending_vetting' => 3,
+            'vetted_cleared' => 3,
+            'vetted_flagged' => 3,
+            'recommended' => 4,
+            'referred_moha' => 4,
+            'moha_processing' => 4,
+            'pending_screening' => 4,
+            'screened' => 4,
+            'waiting_for_license_fee' => 5,
+            'approved' => 6,
+            'license_issued' => 7,
         ];
-        $currentStepIndex = $statusMap[$status] ?? 0;
+        $currentStepIndex = $statusMap[$status] ?? 1;
     }
 
     // Document data

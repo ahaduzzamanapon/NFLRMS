@@ -324,8 +324,13 @@
 
                 <!-- Validation Summary Alert -->
                 <div id="formValidationAlert" class="{{ $errors->any() ? '' : 'hidden' }} p-4 bg-red-50 border border-red-200 text-red-800 text-xs rounded-xl font-semibold space-y-1">
-                    <span class="block text-sm font-bold font-serif">
-                        <i class="fa-solid fa-triangle-exclamation mr-1"></i> Please fill in the highlighted required field(s) below before continuing.
+                    <span id="formValidationAlertText" class="block text-sm font-bold font-serif">
+                        <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+                        @if($errors->any())
+                            {{ __('Please resolve the highlighted error(s) below before continuing.') }}
+                        @else
+                            {{ __('Please fill in the highlighted required field(s) below before continuing.') }}
+                        @endif
                     </span>
                 </div>
 
@@ -382,9 +387,22 @@
                         </div>
                         <div>
                             <label for="upazila_id" class="block text-[11px] font-semibold text-slate-600 mb-1.5">Upazila / Thana</label>
-                            <select name="upazila_id" id="upazila_id" disabled
+                            @php
+                                $oldDistrictId = old('district_id');
+                                $oldUpazilas = $oldDistrictId
+                                    ? \App\Models\Upazila::where('district_id', $oldDistrictId)->orderBy('name')->get()
+                                    : collect();
+                            @endphp
+                            <select name="upazila_id" id="upazila_id" {{ $oldDistrictId ? '' : 'disabled' }}
                                     class="w-full px-3 py-2.5 text-xs rounded-lg border bg-white outline-none focus:ring-2 transition-all disabled:bg-slate-50 disabled:text-slate-400 @error('upazila_id') border-rose-500 focus:ring-rose-200 @else border-slate-200 focus:ring-gov-green/25 focus:border-gov-green @enderror">
-                                <option value="">Select District First</option>
+                                @if($oldDistrictId)
+                                    <option value="">Select Upazila / Thana</option>
+                                    @foreach($oldUpazilas as $u)
+                                        <option value="{{ $u->id }}" @selected(old('upazila_id') == $u->id)>{{ $u->name }}</option>
+                                    @endforeach
+                                @else
+                                    <option value="">Select District First</option>
+                                @endif
                             </select>
                             @error('upazila_id')
                                 <span class="text-[11px] text-rose-500 font-semibold mt-1 block">{{ $message }}</span>
@@ -493,14 +511,22 @@
         const ERROR_BORDER = ['border-rose-500', 'focus:ring-rose-200'];
         const NORMAL_BORDER = ['border-slate-200', 'focus:ring-gov-green/25', 'focus:border-gov-green'];
 
-        function markInvalid(fieldId) {
+        const EN_NAME_PATTERN = /^[A-Za-z\s.\-'\/&]+$/;
+        const EN_LETTER_CHECK = /[A-Za-z]/;
+        const BN_NAME_PATTERN = /^[\u0980-\u09FF\s().,:\-\/'’]+$/;
+        const BN_LETTER_CHECK = /[\u0985-\u09B9\u09DC-\u09DF\u09CE]/;
+
+        function markInvalid(fieldId, customMsg) {
             const el = document.getElementById(fieldId);
             const msg = document.getElementById('js-error-' + fieldId);
             if (el) {
                 el.classList.remove(...NORMAL_BORDER);
                 el.classList.add(...ERROR_BORDER);
             }
-            if (msg) msg.classList.remove('hidden');
+            if (msg) {
+                if (customMsg) msg.textContent = customMsg;
+                msg.classList.remove('hidden');
+            }
         }
 
         function markValid(fieldId) {
@@ -513,15 +539,41 @@
             if (msg) msg.classList.add('hidden');
         }
 
+        function isValidEnglishName(val) {
+            const trimmed = val.trim();
+            return trimmed.length > 0 && EN_NAME_PATTERN.test(trimmed) && EN_LETTER_CHECK.test(trimmed);
+        }
+
+        function isValidBengaliName(val) {
+            const trimmed = val.trim();
+            return trimmed.length > 0 && BN_NAME_PATTERN.test(trimmed) && BN_LETTER_CHECK.test(trimmed);
+        }
+
         function validateForm() {
             let isValid = true;
             const alertBox = document.getElementById('formValidationAlert');
 
             const name = document.getElementById('name');
-            if (!name.value.trim()) { markInvalid('name'); isValid = false; } else { markValid('name'); }
+            if (!name.value.trim()) {
+                markInvalid('name', 'Full name (English) is required.');
+                isValid = false;
+            } else if (!isValidEnglishName(name.value)) {
+                markInvalid('name', 'Full Name (English) must contain only English letters.');
+                isValid = false;
+            } else {
+                markValid('name');
+            }
 
             const nameBn = document.getElementById('name_bn');
-            if (!nameBn.value.trim()) { markInvalid('name_bn'); isValid = false; } else { markValid('name_bn'); }
+            if (!nameBn.value.trim()) {
+                markInvalid('name_bn', 'Full name (Bengali) is required.');
+                isValid = false;
+            } else if (!isValidBengaliName(nameBn.value)) {
+                markInvalid('name_bn', 'Full Name (Bengali) must contain valid Bengali characters.');
+                isValid = false;
+            } else {
+                markValid('name_bn');
+            }
 
             const role = document.getElementById('role-field').value;
             const roleWrap = document.getElementById('role-wrap');
@@ -583,14 +635,30 @@
         function validateFieldOnBlur(id) {
             const el = document.getElementById(id);
             if (!el) return;
-            if (id === 'email') {
+            if (id === 'name') {
+                if (!el.value.trim()) {
+                    markInvalid(id, 'Full name (English) is required.');
+                } else if (!isValidEnglishName(el.value)) {
+                    markInvalid(id, 'Full Name (English) must contain only English letters.');
+                } else {
+                    markValid(id);
+                }
+            } else if (id === 'name_bn') {
+                if (!el.value.trim()) {
+                    markInvalid(id, 'Full name (Bengali) is required.');
+                } else if (!isValidBengaliName(el.value)) {
+                    markInvalid(id, 'Full Name (Bengali) must contain valid Bengali characters.');
+                } else {
+                    markValid(id);
+                }
+            } else if (id === 'email') {
                 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
                 emailPattern.test(el.value.trim()) ? markValid(id) : null;
             } else if (id === 'phone') {
                 const phonePattern = /^01[3-9]\d{8}$/;
                 phonePattern.test(el.value.trim()) ? markValid(id) : null;
             } else if (id === 'nid') {
-                const nidPattern = /^\d{10}$|^\d{13}$|^\d{17}$/;
+                const nidPattern = /^\d{10}$|^\d{17}$/;
                 nidPattern.test(el.value.trim()) ? markValid(id) : null;
             } else if (id === 'password') {
                 if (el.value.length >= 6) markValid(id);

@@ -40,5 +40,5 @@ test('senior secretary can access reports and analytics page', function () {
     $response = $this->actingAs($seniorSec)->get(route('admin.reports'));
 
     $response->assertStatus(200);
-    $response->assertSee('Reports & Analytics');
+    $response->assertSee(__('Reports & Analytics'));
 });

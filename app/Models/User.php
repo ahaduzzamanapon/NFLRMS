@@ -36,6 +36,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
         ];
     }
 
@@ -183,5 +184,29 @@ class User extends Authenticatable
         $userRoleValue = $this->role instanceof Role ? $this->role->value : $this->role;
 
         return $userRoleValue === $roleValue;
+    }
+
+    /**
+     * Check whether this user's role has ACL permission for a given module.
+     */
+    public function hasAclPermission(string $module, bool $defaultIfUnset = true): bool
+    {
+        $roleVal = $this->role instanceof Role ? $this->role->value : (string) $this->role;
+
+        if ($roleVal === Role::SystemAdmin->value) {
+            return true;
+        }
+
+        $savedMatrix = json_decode((string) Setting::get('acl_matrix', ''), true);
+
+        if (! is_array($savedMatrix) || empty($savedMatrix)) {
+            return $defaultIfUnset;
+        }
+
+        if (! array_key_exists($module, $savedMatrix) || ! array_key_exists($roleVal, $savedMatrix[$module])) {
+            return $defaultIfUnset;
+        }
+
+        return ($savedMatrix[$module][$roleVal] ?? 'none') !== 'none';
     }
 }

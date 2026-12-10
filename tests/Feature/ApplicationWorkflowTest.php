@@ -7,7 +7,9 @@ use App\Models\License;
 use App\Models\Upazila;
 use App\Models\User;
 use App\Models\Vetting;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
@@ -67,6 +69,7 @@ test('it validates authentication and dashboard accessibility for roles', functi
 });
 
 test('citizen can submit a new license application', function () {
+    Storage::fake('public');
     $citizen = User::where('role', Role::CitizenApplicant)->first();
     $dhaka = District::where('name', 'Dhaka')->first();
     $upazila = Upazila::where('district_id', $dhaka->id)->first();
@@ -80,9 +83,18 @@ test('citizen can submit a new license application', function () {
             'permanent_address' => 'Dhaka',
             'annual_income' => '2500000',
             'weapon_type' => 'Shotgun',
-            'bore' => '12 Gauge',
+            'bore' => '12 Bore',
+            'purpose' => 'Self-defense and property protection',
             'district_id' => $dhaka->id,
             'upazila_id' => $upazila->id,
+            'declare_no_duty_free_import' => '1',
+            'declare_no_cancellation_history' => '1',
+            'declare_no_other_license' => '1',
+            'declare_no_criminal_history' => '1',
+            'final_declaration' => '1',
+            'nid_copy' => UploadedFile::fake()->create('nid.pdf', 100, 'application/pdf'),
+            'tin_certificate' => UploadedFile::fake()->create('tin.pdf', 100, 'application/pdf'),
+            'affidavit' => UploadedFile::fake()->create('affidavit.pdf', 100, 'application/pdf'),
         ]);
 
     $app = Application::where('user_id', $citizen->id)->latest()->first();
@@ -435,7 +447,7 @@ test('citizen dashboard loads successfully after DC approval and license issuanc
     $response = $this->actingAs($citizen)->get(route('citizen.dashboard'));
     $response->assertStatus(200);
     $response->assertSee('My Applications');
-    $response->assertSee('Pay License Fee');
+    $response->assertSee(__('Pay License Fee'));
 
     // Simulate PayStation callback for license fee
     $invoice = $app->application_number.'_LF';

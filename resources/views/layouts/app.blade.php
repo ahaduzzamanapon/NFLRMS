@@ -488,9 +488,11 @@
                     <a href="{{ route('moha.dashboard') }}" class="nav-link {{ str_starts_with(Route::currentRouteName() ?? '', 'moha') ? 'active' : '' }}">
                         <span class="nav-icon"><i class="fa-solid fa-building-columns"></i></span><span>{{ __('Approval Queue') }}</span>
                     </a>
+                    @if(auth()->user()->hasAclPermission('Reports', true))
                     <a href="{{ route('admin.reports') }}" class="nav-link {{ str_starts_with(Route::currentRouteName() ?? '', 'admin.reports') ? 'active' : '' }}">
                         <span class="nav-icon"><i class="fa-solid fa-chart-pie"></i></span><span>{{ __('Reports & Analytics') }}</span>
                     </a>
+                    @endif
                 @else
                     <a href="{{ route('moha.dashboard') }}" class="nav-link {{ str_starts_with(Route::currentRouteName() ?? '', 'moha') ? 'active' : '' }}">
                         <span class="nav-icon"><i class="fa-solid fa-building"></i></span>
@@ -519,9 +521,11 @@
                 <a href="{{ route('executive.dealing_central') }}" class="nav-link {{ Route::currentRouteName()==='executive.dealing_central'?'active':'' }}">
                     <span class="nav-icon"><i class="fa-solid fa-folder-tree"></i></span><span>{{ __('Dealing License Central') }}</span>
                 </a>
+                @if(auth()->user()->hasAclPermission('Reports', true))
                 <a href="{{ route('admin.reports') }}" class="nav-link {{ Route::currentRouteName()==='admin.reports'?'active':'' }}">
                     <span class="nav-icon"><i class="fa-solid fa-chart-line"></i></span><span>{{ __('Reports & Analytics') }}</span>
                 </a>
+                @endif
             @endif
 
             {{-- Custom Comment (ACL permission-based) --}}

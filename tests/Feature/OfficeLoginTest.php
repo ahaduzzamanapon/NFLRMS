@@ -40,7 +40,7 @@ test('invalid credentials show correct credential error message', function () {
     ]);
 
     $response->assertSessionHasErrors([
-        'phone' => 'Please check your email and password and try again.',
+        'phone' => __('Please check your email and password and try again.'),
     ]);
     $this->assertGuest();
 });
@@ -55,7 +55,7 @@ test('citizen user cannot log in through office login and gets office-only messa
     ]);
 
     $response->assertSessionHasErrors([
-        'phone' => 'Only Office users can sign in from this page.',
+        'phone' => __('Only Office users can sign in from this page.'),
     ]);
     $this->assertGuest();
 });
@@ -70,7 +70,7 @@ test('dealer user cannot log in through office login and gets office-only messag
     ]);
 
     $response->assertSessionHasErrors([
-        'phone' => 'Only Office users can sign in from this page.',
+        'phone' => __('Only Office users can sign in from this page.'),
     ]);
     $this->assertGuest();
 });
@@ -82,8 +82,8 @@ test('empty input fields return small user-friendly validation messages', functi
     ]);
 
     $response->assertSessionHasErrors([
-        'phone' => 'Please enter your mobile or email.',
-        'password' => 'Please enter your password.',
+        'phone' => __('Please enter your mobile or email.'),
+        'password' => __('Please enter your password.'),
     ]);
 });
 
