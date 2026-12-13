@@ -489,7 +489,10 @@
                                     <span class="w-5 h-5 rounded-full bg-slate-200 flex items-center justify-center text-[8px] font-semibold text-slate-600 flex-shrink-0">
                                         {{ strtoupper(substr($log->actor->name, 0, 1)) }}
                                     </span>
-                                    <span class="text-[9px] text-slate-500 font-normal">by {{ $log->actor->name }}</span>
+                                    <span class="text-[9px] text-slate-500 font-normal">
+                                        by <span class="font-semibold text-slate-700">{{ $log->actor->name }}</span>
+                                        <span class="inline-block ml-1 px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600 font-medium">{{ $log->actor->roleLabel() }}</span>
+                                    </span>
                                 </div>
                                 @endif
                             </div>
@@ -932,7 +935,7 @@
                     Close
                 </button>
                 <button type="button" onclick="triggerOfficeDocDownload()" class="px-4 py-2 bg-gov-green hover:bg-gov-light text-white font-bold text-xs rounded-lg shadow-sm transition-colors flex items-center space-x-1">
-                    <span><i class="fa-solid fa-download mr-1"></i> Download PDF</span>
+                    <span><i class="fa-solid fa-download mr-1"></i> Download</span>
                 </button>
             </div>
         </div>

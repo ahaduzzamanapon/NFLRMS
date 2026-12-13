@@ -5,6 +5,7 @@ use App\Http\Middleware\VerifyCsrfToken;
 use App\Models\Application;
 use App\Models\ApplicationLog;
 use App\Models\District;
+use App\Models\License;
 use App\Models\Setting;
 use App\Models\Upazila;
 use App\Models\User;
@@ -502,4 +503,144 @@ test('flagged DGFI vetting report routes to JM Branch and late vetting does not 
     expect($approvedApp->fresh()->status)->toBe('waiting_for_license_fee');
     expect($approvedApp->fresh()->current_actor_role)->toBe(Role::CitizenApplicant->value);
     expect(app(WorkflowService::class)->resolveNextStepAfterVetting($approvedApp)?->primaryRoleKey())->toBe(Role::MohaDesk->value);
+});
+
+test('all 10 system admin routes render Bangla headings under bn locale including custom comments', function () {
+    $admin = User::where('role', Role::SystemAdmin)->firstOrFail();
+
+    $this->actingAs($admin)->get(route('lang.switch', 'bn'));
+
+    $expectedHeadings = [
+        route('admin.dashboard') => 'অ্যাডমিন হোম ড্যাশবোর্ড',
+        route('admin.users') => 'ব্যবহারকারী ব্যবস্থাপনা',
+        route('admin.roles') => 'ভূমিকা ব্যবস্থাপনা',
+        route('admin.workflow_organogram.index') => 'ওয়ার্কফ্লো কনফিগ',
+        route('admin.fee_config') => 'ফি ও জরিমানা কনফিগারেশন',
+        route('admin.acl') => 'অ্যাক্সেস কন্ট্রোল লিস্ট',
+        route('admin.audit_log') => 'অপরিবর্তনীয় অডিট লগ',
+        route('admin.reports') => 'প্রতিবেদন ও বিশ্লেষণ',
+        route('admin.api_config') => 'এপিআই কনফিগারেশন',
+        route('custom_comment.index') => 'কাস্টম মন্তব্যসমূহ',
+    ];
+
+    foreach ($expectedHeadings as $url => $heading) {
+        $this->actingAs($admin)
+            ->withSession(['locale' => 'bn'])
+            ->get($url)
+            ->assertSuccessful()
+            ->assertSee($heading);
+    }
+});
+
+test('application document viewer modal button says Download only and notes display actor designation', function () {
+    $citizen = User::where('role', Role::CitizenApplicant)->firstOrFail();
+    $frontDesk = User::where('role', Role::DcFrontDesk)->firstOrFail();
+    $jmBranch = User::where('role', Role::DcJmBranch)->firstOrFail();
+    $district = District::where('name', 'Dhaka')->firstOrFail();
+    $upazila = Upazila::where('district_id', $district->id)->firstOrFail();
+
+    $app = Application::create([
+        'application_number' => 'FL-UI-POLISH-2026',
+        'user_id' => $citizen->id,
+        'type' => 'new',
+        'applicant_type' => 'citizen',
+        'status' => 'received',
+        'district_id' => $district->id,
+        'upazila_id' => $upazila->id,
+        'current_actor_role' => Role::DcJmBranch->value,
+        'firearm_details' => ['weapon_type' => 'Shotgun', 'bore' => '12 Bore', 'purpose' => 'Self-defense'],
+    ]);
+
+    ApplicationLog::create([
+        'application_id' => $app->id,
+        'action' => 'received',
+        'from_status' => 'submitted',
+        'to_status' => 'received',
+        'actor_id' => $frontDesk->id,
+        'remarks' => 'Documents verified.',
+    ]);
+
+    $this->actingAs($citizen)
+        ->get(route('citizen.show', Crypt::encryptString($app->id)))
+        ->assertSuccessful()
+        ->assertSee('Download</span>', false)
+        ->assertDontSee('Download PDF</span>', false);
+
+    $this->actingAs($jmBranch)
+        ->withSession(['locale' => 'en'])
+        ->get(route('jm_branch.show', Crypt::encryptString($app->id)))
+        ->assertSuccessful()
+        ->assertSee('Download</span>', false)
+        ->assertDontSee('Download PDF</span>', false)
+        ->assertSee($frontDesk->name)
+        ->assertSee($frontDesk->roleLabel());
+});
+
+test('police vetting report displays applicant photo in applicant section', function () {
+    Storage::fake('public');
+
+    $citizen = User::where('role', Role::CitizenApplicant)->firstOrFail();
+    $police = User::where('role', Role::PoliceOfficer)->firstOrFail();
+    $district = District::where('name', 'Dhaka')->firstOrFail();
+    $upazila = Upazila::where('district_id', $district->id)->firstOrFail();
+
+    $citizen->update(['profile_photo_path' => 'profile-photos/applicant-test.jpg']);
+
+    $app = Application::create([
+        'application_number' => 'FL-VET-PHOTO-2026',
+        'user_id' => $citizen->id,
+        'type' => 'new',
+        'applicant_type' => 'citizen',
+        'status' => 'pending_vetting',
+        'district_id' => $district->id,
+        'upazila_id' => $upazila->id,
+        'current_actor_role' => Role::DcJmBranch->value,
+        'firearm_details' => ['weapon_type' => 'Rifle', 'bore' => '.22 Bore', 'purpose' => 'Self-defense'],
+    ]);
+
+    $vetting = Vetting::create([
+        'application_id' => $app->id,
+        'agency' => 'police',
+        'status' => 'pending',
+    ]);
+
+    $this->actingAs($police)
+        ->get(route('vetting.show', Crypt::encryptString($vetting->id)))
+        ->assertSuccessful()
+        ->assertSee($citizen->photo_url)
+        ->assertSee($citizen->name);
+});
+
+test('citizen license renewal form uses encrypted action url and submits without 404', function () {
+    Storage::fake('public');
+
+    $citizen = User::where('role', Role::CitizenApplicant)->firstOrFail();
+    $license = License::where('user_id', $citizen->id)->firstOrFail();
+    $encryptedLicenseId = Crypt::encryptString($license->id);
+
+    $page = $this->actingAs($citizen)
+        ->get(route('citizen.renew', $encryptedLicenseId))
+        ->assertSuccessful()
+        ->assertDontSee('form.action = `/citizen/licenses/${licId}/renew`', false);
+
+    preg_match('/data-action="([^"]+)"/', $page->getContent(), $matches);
+    expect($matches[1] ?? null)->not->toBeNull();
+    expect($matches[1])->toContain('/citizen/licenses/');
+    expect($matches[1])->not->toContain('/citizen/licenses/'.$license->id.'/renew');
+
+    $response = $this->actingAs($citizen)
+        ->post($matches[1], [
+            'selected_licence' => $license->license_number,
+            'firing_report_ack' => '1',
+            'medical_ack' => '1',
+            'police_ack' => '1',
+            'ammo_ledger' => '18 / 24',
+            'firing_report' => UploadedFile::fake()->create('firing.pdf', 100, 'application/pdf'),
+            'police_clearance' => UploadedFile::fake()->create('police.pdf', 100, 'application/pdf'),
+            'payment_channel' => 'bkash',
+            'declaration_ack' => '1',
+        ]);
+
+    $response->assertRedirect();
+    expect($response->headers->get('Location'))->toContain('/payment/initiate/');
 });

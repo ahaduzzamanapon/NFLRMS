@@ -1,18 +1,18 @@
 @extends('layouts.app')
-@section('title', 'Edit Step — Step ' . $step->step_order)
+@section('title', __('Edit Step') . ' — ' . __('Step') . ' ' . $step->step_order)
 
 @section('content')
 <div class="w-full max-w-lg space-y-4">
 
     <div>
         <div class="text-xs text-slate-400 mb-0.5">
-            <a href="{{ route('admin.workflow_organogram.index') }}" class="hover:text-gov-green">Workflow Config</a>
+            <a href="{{ route('admin.workflow_organogram.index') }}" class="hover:text-gov-green">{{ __('Workflow Config') }}</a>
             <span class="mx-1">›</span>
             <a href="{{ route('admin.workflow_organogram.show', $encryptedWfId) }}" class="hover:text-gov-green">{{ $workflow->name }}</a>
             <span class="mx-1">›</span>
-            <span class="text-slate-600">Edit Step</span>
+            <span class="text-slate-600">{{ __('Edit Step') }}</span>
         </div>
-        <h2 class="text-xl font-bold text-slate-900">Edit Step — Step {{ $step->step_order }}</h2>
+        <h2 class="text-xl font-bold text-slate-900">{{ __('Edit Step') }} — {{ __('Step') }} {{ $step->step_order }}</h2>
     </div>
 
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">

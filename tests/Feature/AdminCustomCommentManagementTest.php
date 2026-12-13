@@ -22,14 +22,14 @@ test('admin can see all custom comments and navigate to separate create form', f
     $this->actingAs($admin)
         ->get(route('custom_comment.index'))
         ->assertOk()
-        ->assertSee('Add Custom Comment')
-        ->assertSee('All Custom Comments (Admin Management)');
+        ->assertSee(__('Add Custom Comment'))
+        ->assertSee(__('All Custom Comments (Admin Management)'));
 
     // 2. Separate Create form page
     $this->actingAs($admin)
         ->get(route('custom_comment.create'))
         ->assertOk()
-        ->assertSee('New Custom Comment Form');
+        ->assertSee(__('New Custom Comment Form'));
 
     // 3. Store new comment via separate form
     $this->actingAs($admin)
@@ -81,7 +81,7 @@ test('non-admin user can access create form and edit eligible comments', functio
     $this->actingAs($frontDeskUser)
         ->get(route('custom_comment.create'))
         ->assertOk()
-        ->assertSee('New Custom Comment Form');
+        ->assertSee(__('New Custom Comment Form'));
 
     // Store comment
     $this->actingAs($frontDeskUser)
@@ -97,7 +97,7 @@ test('non-admin user can access create form and edit eligible comments', functio
     $this->actingAs($frontDeskUser)
         ->get(route('custom_comment.edit', Crypt::encryptString($comment->id)))
         ->assertOk()
-        ->assertSee('Edit Custom Comment Form');
+        ->assertSee(__('Edit Custom Comment Form'));
 
     // Update comment
     $this->actingAs($frontDeskUser)
@@ -130,7 +130,7 @@ test('custom comment list contains SL No column and pagination aware serial numb
         ->get(route('custom_comment.index'));
 
     $response->assertOk()
-        ->assertSee('SL No.')
+        ->assertSee(__('SL No.'))
         ->assertSee('>1<', false);
 
     // Page 2
@@ -138,6 +138,6 @@ test('custom comment list contains SL No column and pagination aware serial numb
         ->get(route('custom_comment.index', ['page' => 2]));
 
     $responsePage2->assertOk()
-        ->assertSee('SL No.')
+        ->assertSee(__('SL No.'))
         ->assertSee('>11<', false);
 });

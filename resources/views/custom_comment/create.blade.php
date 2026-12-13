@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', isset($customComment) ? 'Edit Custom Comment' : 'Add Custom Comment')
+@section('title', isset($customComment) ? __('Edit Custom Comment') : __('Add Custom Comment'))
 
 @section('content')
 <div class="max-w-full space-y-5">
@@ -8,14 +8,14 @@
     <div class="flex items-center justify-between">
         <div>
             <h2 class="text-xl font-bold font-serif text-slate-900">
-                {{ isset($customComment) ? 'Edit Custom Comment' : 'Add Custom Comment' }}
+                {{ isset($customComment) ? __('Edit Custom Comment') : __('Add Custom Comment') }}
             </h2>
             <p class="text-xs text-slate-500 mt-0.5">
-                {{ isset($customComment) ? 'Update the details of your saved comment' : 'Create a reusable comment template to quickly fill remarks during workflow processing' }}
+                {{ isset($customComment) ? __('Update the details of your saved comment') : __('Create a reusable comment template to quickly fill remarks during workflow processing') }}
             </p>
         </div>
         <a href="{{ route('custom_comment.index') }}" class="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 transition-colors flex items-center space-x-1.5">
-            <i class="fa-solid fa-arrow-left"></i><span>Back to Comments</span>
+            <i class="fa-solid fa-arrow-left"></i><span>{{ __('Back to Comments') }}</span>
         </a>
     </div>
 
@@ -27,7 +27,7 @@
 
         <div class="px-5 py-3 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
             <span class="text-[11px] font-semibold uppercase text-slate-900 tracking-widest">
-                {{ isset($customComment) ? 'Edit Custom Comment Form' : 'New Custom Comment Form' }}
+                {{ isset($customComment) ? __('Edit Custom Comment Form') : __('New Custom Comment Form') }}
             </span>
         </div>
 
@@ -44,7 +44,7 @@
 
         <div class="p-5 space-y-4">
             <div>
-                <label for="title" class="block text-[11px] font-semibold uppercase text-slate-900 mb-1.5">Title</label>
+                <label for="title" class="block text-[11px] font-semibold uppercase text-slate-900 mb-1.5">{{ __('Title') }}</label>
                 <input type="text" name="title" id="title" value="{{ old('title', $customComment->title ?? '') }}" required
                        placeholder="e.g. Documents Verified, Insufficient Documents, Application Rejected"
                        class="w-full px-3.5 py-2.5 text-xs rounded-lg border border-slate-200 outline-none focus:ring-1 focus:ring-gov-green bg-white @error('title') border-rose-400 @enderror">
@@ -52,7 +52,7 @@
             </div>
 
             <div>
-                <label for="comment" class="block text-[11px] font-semibold uppercase text-slate-900 mb-1.5">Description / Remark Text</label>
+                <label for="comment" class="block text-[11px] font-semibold uppercase text-slate-900 mb-1.5">{{ __('Description / Remark Text') }}</label>
                 <textarea name="comment" id="comment" rows="4" required
                           placeholder="Write the comment/remarks text that will be inserted into the Remarks field..."
                           class="w-full px-3.5 py-2.5 text-xs rounded-lg border border-slate-200 outline-none focus:ring-1 focus:ring-gov-green bg-white resize-none @error('comment') border-rose-400 @enderror">{{ old('comment', $customComment->comment ?? '') }}</textarea>
@@ -61,7 +61,7 @@
 
             @if(auth()->user()->role instanceof \App\Enums\Role && auth()->user()->role === \App\Enums\Role::SystemAdmin)
             <div>
-                <label for="role_id" class="block text-[11px] font-semibold uppercase text-slate-900 mb-1.5">Available To (Role)</label>
+                <label for="role_id" class="block text-[11px] font-semibold uppercase text-slate-900 mb-1.5">{{ __('Available To (Role)') }}</label>
                 <select name="role_id" id="role_id"
                         class="w-full px-3.5 py-2.5 text-xs rounded-lg border border-slate-200 outline-none focus:ring-1 focus:ring-gov-green bg-white @error('role_id') border-rose-400 @enderror">
                     <option value="">— Everyone (All Roles) —</option>
@@ -76,11 +76,11 @@
 
             <div class="flex items-center justify-end space-x-3 pt-2">
                 <a href="{{ route('custom_comment.index') }}" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition-colors">
-                    Cancel
+                    {{ __('Cancel') }}
                 </a>
                 <button type="submit"
                         class="px-5 py-2.5 {{ isset($customComment) ? 'bg-amber-500 hover:bg-amber-600' : 'bg-gov-green hover:bg-gov-light' }} text-white text-xs font-bold rounded-lg transition-colors shadow-sm">
-                    <i class="fa-solid fa-floppy-disk mr-1"></i> {{ isset($customComment) ? 'Update Comment' : 'Save Comment' }}
+                    <i class="fa-solid fa-floppy-disk mr-1"></i> {{ isset($customComment) ? __('Update Comment') : __('Save Comment') }}
                 </button>
             </div>
         </div>

@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Custom Comments')
+@section('title', __('Custom Comments'))
 
 @section('content')
 @php
@@ -13,15 +13,15 @@
     <!-- Page Header & Actions -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h2 class="text-xl font-bold font-serif text-slate-900">Custom Comments</h2>
+            <h2 class="text-xl font-bold font-serif text-slate-900">{{ __('Custom Comments') }}</h2>
             <p class="text-xs text-slate-500 mt-1 font-medium">
-                {{ $isAdmin ? 'Manage all custom comment templates across the system.' : 'Manage reusable comments to quickly fill remarks during workflow processing.' }}
+                {{ $isAdmin ? __('Manage all custom comment templates across the system.') : __('Manage reusable comments to quickly fill remarks during workflow processing.') }}
             </p>
         </div>
         <a href="{{ route('custom_comment.create') }}"
            class="px-4 py-2.5 bg-gov-green hover:bg-gov-light text-white font-bold text-xs rounded-lg flex items-center space-x-1.5 shadow-sm transition-colors self-start sm:self-auto">
             <i class="fa-solid fa-plus"></i>
-            <span>Add Custom Comment</span>
+            <span>{{ __('Add Custom Comment') }}</span>
         </a>
     </div>
 
@@ -35,7 +35,7 @@
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="px-5 py-3 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
             <span class="text-[11px] font-semibold uppercase text-slate-900 tracking-widest">
-                {{ $isAdmin ? 'All Custom Comments (Admin Management)' : 'My Saved Comments' }}
+                {{ $isAdmin ? __('All Custom Comments (Admin Management)') : __('My Saved Comments') }}
             </span>
             <span class="ml-2 px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-bold">{{ $comments->total() }}</span>
         </div>
@@ -44,10 +44,10 @@
             <table class="w-full text-left border-collapse">
                 <thead>
                     <tr class="bg-slate-50/70 border-b border-slate-200 text-[10px] font-semibold uppercase text-slate-500 tracking-wider">
-                        <th class="py-3 px-4 pl-5 w-14 text-center whitespace-nowrap">SL No.</th>
-                        <th class="py-3 px-4">Comment</th>
-                        <th class="py-3 px-4 whitespace-nowrap">Available For</th>
-                        <th class="py-3 px-4 pr-5 text-right whitespace-nowrap">Actions</th>
+                        <th class="py-3 px-4 pl-5 w-14 text-center whitespace-nowrap">{{ __('SL No.') }}</th>
+                        <th class="py-3 px-4">{{ __('Comment') }}</th>
+                        <th class="py-3 px-4 whitespace-nowrap">{{ __('Available For') }}</th>
+                        <th class="py-3 px-4 pr-5 text-right whitespace-nowrap">{{ __('Actions') }}</th>
                     </tr>
                 </thead>
                 <tbody class="text-xs divide-y divide-slate-100">
@@ -69,7 +69,7 @@
                                 </span>
                                 @else
                                 <span class="inline-block px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[9px] font-bold uppercase">
-                                    <i class="fa-solid fa-globe mr-1"></i> All Roles
+                                    <i class="fa-solid fa-globe mr-1"></i> {{ __('All Roles') }}
                                 </span>
                                 @endif
                             </td>
@@ -77,19 +77,19 @@
                                 <div class="flex items-center justify-end space-x-1.5">
                                     <a href="{{ route('custom_comment.show', Crypt::encryptString($comment->id)) }}"
                                        class="px-2.5 py-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold border border-slate-200 transition-colors">
-                                        <i class="fa-solid fa-eye mr-1"></i> View Details
+                                        <i class="fa-solid fa-eye mr-1"></i> {{ __('View Details') }}
                                     </a>
                                     @if($canManage)
                                     <a href="{{ route('custom_comment.edit', Crypt::encryptString($comment->id)) }}"
                                        class="px-2.5 py-1.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-600 text-[11px] font-semibold border border-blue-200 transition-colors">
-                                        <i class="fa-solid fa-pen-to-square mr-1"></i> Edit
+                                        <i class="fa-solid fa-pen-to-square mr-1"></i> {{ __('Edit') }}
                                     </a>
                                     <form action="{{ route('custom_comment.destroy', Crypt::encryptString($comment->id)) }}" method="POST" class="inline"
-                                          onsubmit="return confirm('Are you sure you want to delete this comment?');">
+                                          onsubmit="return confirm('{{ __('Are you sure you want to delete this comment?') }}');">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="px-2.5 py-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-semibold border border-rose-200 transition-colors">
-                                            <i class="fa-solid fa-trash-can mr-1"></i> Delete
+                                            <i class="fa-solid fa-trash-can mr-1"></i> {{ __('Delete') }}
                                         </button>
                                     </form>
                                     @endif
@@ -100,7 +100,7 @@
                         <tr>
                             <td colspan="4" class="p-8 text-center text-slate-400 font-normal">
                                 <i class="fa-solid fa-comments text-3xl text-slate-300 block mb-2"></i>
-                                No custom comments found.
+                                {{ __('No custom comments found.') }}
                             </td>
                         </tr>
                     @endforelse

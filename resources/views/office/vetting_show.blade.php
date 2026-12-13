@@ -26,26 +26,70 @@
     </div>
 
     <!-- Applicant Info -->
+    @php
+        $applicantUser = $vetting->application->user;
+        $applicantDocs = is_array($vetting->application->documents) ? $vetting->application->documents : [];
+        $applicantPhotoUrl = null;
+
+        foreach (['photo', 'passport_photo', 'profile_photo'] as $photoKey) {
+            if (! empty($applicantDocs[$photoKey]) && is_array($applicantDocs[$photoKey])) {
+                $docPath = $applicantDocs[$photoKey]['path'] ?? $applicantDocs[$photoKey]['file'] ?? null;
+                if (! empty($docPath) && file_exists(storage_path('app/public/'.ltrim($docPath, '/')))) {
+                    $applicantPhotoUrl = route('document.download', [
+                        'key' => $photoKey,
+                        'app' => $vetting->application->application_number,
+                        'inline' => 1,
+                    ]);
+                    break;
+                }
+            }
+        }
+
+        if (! $applicantPhotoUrl && ! empty($applicantUser->profile_photo_path)) {
+            $applicantPhotoUrl = $applicantUser->photo_url;
+        }
+    @endphp
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="px-5 py-3 border-b border-slate-100 bg-slate-50">
-            <span class="text-[10px] font-semibold uppercase text-slate-500 tracking-wider">Applicant</span>
+            <span class="text-[10px] font-semibold uppercase text-slate-500 tracking-wider">{{ __('Applicant') }}</span>
         </div>
-        <div class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 text-xs">
-            <div>
-                <span class="text-[9px] font-semibold uppercase text-slate-400 tracking-wider block">Name</span>
-                <span class="font-semibold text-slate-900">{{ $vetting->application->user->name }}</span>
+        <div class="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+            <div class="flex-shrink-0">
+                <div class="w-20 h-24 rounded-xl border border-slate-200 bg-slate-50 overflow-hidden flex flex-col items-center justify-center text-slate-400 shadow-sm">
+                    @if($applicantPhotoUrl)
+                        <img src="{{ $applicantPhotoUrl }}"
+                             alt="{{ $applicantUser->name }}"
+                             class="w-full h-full object-cover"
+                             onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
+                        <div class="hidden w-full h-full flex flex-col items-center justify-center bg-gov-green/10 text-gov-green">
+                            <span class="text-lg font-bold">{{ strtoupper(substr($applicantUser->name, 0, 1)) }}</span>
+                            <span class="text-[8px] font-semibold uppercase text-slate-500 mt-0.5">{{ __('Photo') }}</span>
+                        </div>
+                    @else
+                        <div class="w-full h-full flex flex-col items-center justify-center bg-gov-green/10 text-gov-green px-1 text-center">
+                            <i class="fa-solid fa-user text-xl mb-1"></i>
+                            <span class="text-[8px] font-semibold uppercase text-slate-500 leading-tight">{{ __('No Photo') }}</span>
+                        </div>
+                    @endif
+                </div>
             </div>
-            <div>
-                <span class="text-[9px] font-semibold uppercase text-slate-400 tracking-wider block">NID</span>
-                <span class="font-semibold text-slate-900">{{ $vetting->application->user->nid ?? 'N/A' }}</span>
-            </div>
-            <div>
-                <span class="text-[9px] font-semibold uppercase text-slate-400 tracking-wider block">District</span>
-                <span class="font-semibold text-slate-900">{{ $vetting->application->user->district->name ?? 'N/A' }}</span>
-            </div>
-            <div>
-                <span class="text-[9px] font-semibold uppercase text-slate-400 tracking-wider block">Weapon</span>
-                <span class="font-semibold text-slate-900">{{ $vetting->application->firearm_details['weapon_type'] ?? 'N/A' }}</span>
+            <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 text-xs">
+                <div>
+                    <span class="text-[9px] font-semibold uppercase text-slate-400 tracking-wider block">{{ __('Name') }}</span>
+                    <span class="font-semibold text-slate-900">{{ $applicantUser->name }}</span>
+                </div>
+                <div>
+                    <span class="text-[9px] font-semibold uppercase text-slate-400 tracking-wider block">{{ __('NID') }}</span>
+                    <span class="font-semibold text-slate-900">{{ $vetting->application->applicant_details['nid'] ?? $applicantUser->nid ?? 'N/A' }}</span>
+                </div>
+                <div>
+                    <span class="text-[9px] font-semibold uppercase text-slate-400 tracking-wider block">{{ __('District') }}</span>
+                    <span class="font-semibold text-slate-900">{{ $vetting->application->district->name ?? $applicantUser->district->name ?? 'N/A' }}</span>
+                </div>
+                <div>
+                    <span class="text-[9px] font-semibold uppercase text-slate-400 tracking-wider block">{{ __('Weapon') }}</span>
+                    <span class="font-semibold text-slate-900">{{ $vetting->application->firearm_details['weapon_type'] ?? 'N/A' }}</span>
+                </div>
             </div>
         </div>
     </div>

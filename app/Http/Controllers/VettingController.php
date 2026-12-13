@@ -77,7 +77,7 @@ class VettingController extends Controller
         }
 
         $vetting = Vetting::findOrFail($id);
-        $vetting->load(['application.user.district', 'application.logs']);
+        $vetting->load(['application.user.district', 'application.district', 'application.logs']);
 
         // Custom comments for the current user or role (used in the remarks quick-fill dropdown)
         $userRole = auth()->user()->role;

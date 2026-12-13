@@ -1,16 +1,16 @@
 @extends('layouts.app')
-@section('title', 'Create Workflow')
+@section('title', __('Create Workflow'))
 
 @section('content')
 <div class="w-full max-w-lg space-y-4">
 
     <div>
         <div class="text-xs text-slate-400 mb-1">
-            <a href="{{ route('admin.workflow_organogram.index') }}" class="hover:text-gov-green">Workflow Config</a>
+            <a href="{{ route('admin.workflow_organogram.index') }}" class="hover:text-gov-green">{{ __('Workflow Config') }}</a>
             <span class="mx-1">›</span>
-            <span class="text-slate-600">Create New Workflow</span>
+            <span class="text-slate-600">{{ __('Create New Workflow') }}</span>
         </div>
-        <h2 class="text-xl font-bold text-slate-900">Create Workflow</h2>
+        <h2 class="text-xl font-bold text-slate-900">{{ __('Create Workflow') }}</h2>
     </div>
 
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">

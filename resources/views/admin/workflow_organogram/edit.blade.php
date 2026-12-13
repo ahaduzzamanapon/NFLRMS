@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', $workflow->name . ' — Edit Info')
+@section('title', $workflow->name . ' — ' . __('Edit Workflow Info'))
 
 @section('content')
 @php $encWfId = \Illuminate\Support\Facades\Crypt::encryptString($workflow->id); @endphp
@@ -7,13 +7,13 @@
 
     <div>
         <div class="text-xs text-slate-400 mb-0.5">
-            <a href="{{ route('admin.workflow_organogram.index') }}" class="hover:text-gov-green">Workflow Config</a>
+            <a href="{{ route('admin.workflow_organogram.index') }}" class="hover:text-gov-green">{{ __('Workflow Config') }}</a>
             <span class="mx-1">›</span>
             <a href="{{ route('admin.workflow_organogram.show', $encWfId) }}" class="hover:text-gov-green">{{ $workflow->name }}</a>
             <span class="mx-1">›</span>
-            <span class="text-slate-600">Edit Info</span>
+            <span class="text-slate-600">{{ __('Edit Info') }}</span>
         </div>
-        <h2 class="text-xl font-bold text-slate-900">Edit Workflow Info</h2>
+        <h2 class="text-xl font-bold text-slate-900">{{ __('Edit Workflow Info') }}</h2>
     </div>
 
     @if(session('success'))

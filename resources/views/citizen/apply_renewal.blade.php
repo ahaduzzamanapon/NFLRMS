@@ -55,6 +55,7 @@
                         <div class="flex items-start space-x-3">
                             <input type="radio" name="selected_licence" value="{{ $lic->license_number }}"
                                    data-id="{{ $lic->id }}"
+                                   data-action="{{ route('citizen.renew', Crypt::encryptString($lic->id)) }}"
                                    data-weapon-type="{{ $weapon }}"
                                    data-expiry-days="{{ (int) now()->diffInDays($lic->expiry_date, false) }}"
                                    {{ $lic->id === $license->id ? 'checked' : '' }}
@@ -328,6 +329,7 @@
             // Compliance checklist checkboxes must all be checked
             const checklistItems = [
                 { inputId: 'chk_firing_ack', labelId: 'lbl_chk_firing_ack' },
+                { inputId: 'chk_medical_ack', labelId: 'lbl_chk_medical_ack' },
                 { inputId: 'chk_police_ack', labelId: 'lbl_chk_police_ack' }
             ];
             let checksOk = true;
@@ -428,9 +430,12 @@
         const licenseNumber = radio.value;
         const licId = radio.getAttribute('data-id');
 
-        // Update form action route dynamically to match target license
+        // Update form action route dynamically using the encrypted license route
         const form = document.getElementById('renewal-multi-form');
-        form.action = `/citizen/licenses/${licId}/renew`;
+        const encryptedAction = radio.getAttribute('data-action');
+        if (encryptedAction) {
+            form.action = encryptedAction;
+        }
 
         // Highlight selected label border
         document.querySelectorAll('[id^="label-lic-"]').forEach(label => {
